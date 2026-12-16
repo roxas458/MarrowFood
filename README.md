@@ -1,7 +1,7 @@
 # MarrowFood
 Interactive food and drinks for BONELAB Patch 6 / Quest 3.
 
-## 0.8.0 — First Experimental Build Pipeline
+## 0.8.1 — Compilation Fixes & Android Content Build
 Hosted C# plugin compilation against pinned public Patch 6 reference assemblies, with code-only artifact on success. A separate local SDK workflow builds the real Android pallet and validates the complete archive. No claim of Quest runtime compatibility until device tests.
 
 - [CI actions](https://github.com/roxas458/MarrowFood/actions)

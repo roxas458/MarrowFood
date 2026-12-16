@@ -45,7 +45,7 @@ finally { Remove-Item Env:MF_PALLET_OUTPUT -ErrorAction SilentlyContinue }
 if(!(Test-Path (Join-Path $pallet 'pallet.json'))){throw 'Missing pallet.json'}
 if(!(Get-ChildItem $pallet -Recurse -File | Where-Object {$_.Extension -eq '.bundle'})){throw 'Missing Android asset bundles'}
 Copy-Item (Join-Path $root 'docs/quest-build.md') (Join-Path $stage 'INSTALL.md')
-$zip=Join-Path $out 'MarrowFood-0.8.0-Quest-experimental.zip'
+$zip=Join-Path $out 'MarrowFood-0.8.1-Quest-experimental.zip'
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
 & python (Join-Path $root 'scripts/verify_quest_archive.py') $zip
 if($LASTEXITCODE -ne 0){Remove-Item $zip -Force;throw 'Quest archive validation failed'}

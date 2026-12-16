@@ -23,7 +23,7 @@ jobs:
           ref="$(find "$RUNNER_TEMP/bonelib" -type f -name BoneLib.dll -print -quit)"
           test -n "$ref"
           echo "MF_BONELIB_PATH=$ref" >> "$GITHUB_ENV"
-          sha256sum "$ref"
+          echo "6e347ad57342979b22ab24d83f468dcce3b201d56b9ba15cdc1f0301dd14a97a  $ref" | sha256sum --check -
       - name: Compile full game plugin against Patch 6 public references
         shell: bash
         run: |
@@ -35,6 +35,6 @@ jobs:
           (cd dist/plugin && sha256sum MarrowFood.dll > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: MarrowFood-0.8.0-code-only
+          name: MarrowFood-0.8.1-code-only
           path: dist/plugin/
           if-no-files-found: error

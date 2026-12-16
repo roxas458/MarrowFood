@@ -7,6 +7,8 @@ namespace MarrowFood.Systems
     internal static class LiquidSimulation
     {
         private const int Segments=8;
+        // Unity default raycast mask excludes built-in Ignore Raycast layer (2).
+        private const int DefaultRayMask=~(1 << 2);
         private const float Step=.065f;
         internal static TransferResult Pour(Vessel source,Transform owner,Vector3 start,Vector3 direction,LineRenderer line,double ml,ParticleSystem splash)
         {
@@ -66,7 +68,7 @@ namespace MarrowFood.Systems
             for(int k=0;k<RuntimePolicy.RaysPerSegment && remaining>.0001f;k++)
             {
                 if(!RuntimeScheduler.Queries.TrySpend()) return -1;
-                if(!Physics.Raycast(a,dir,out RaycastHit hit,remaining,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide)) return 0;
+                if(!Physics.Raycast(a,dir,out RaycastHit hit,remaining,DefaultRayMask,QueryTriggerInteraction.Collide)) return 0;
                 var col=hit.collider;
                 if(col==null) return -1;
                 var tr=col.transform;
