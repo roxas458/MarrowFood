@@ -143,10 +143,23 @@ namespace MarrowFood.Editor
             }
         }
 
+        [MenuItem("MarrowFood/SDK/Check Shaders")]
+        public static void ValidateShaders()
+        {
+            foreach(string name in new[]{"MarrowFood/MobileLiquid","MarrowFood/MobileStream"})
+            {
+                var shader=Shader.Find(name);
+                if(shader==null||ShaderUtil.ShaderHasError(shader))
+                    throw new InvalidOperationException("Shader missing or has import errors: "+name);
+            }
+            Debug.Log("Mobile shaders present; final Android variants still require successful bundle packing.");
+        }
+
         [MenuItem("MarrowFood/SDK/Pack Quest")]
         public static void PackQuest()
         {
             Validate();
+            ValidateShaders();
             if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
                 throw new InvalidOperationException("Switch Unity build target to Android first (batch: -buildTarget Android).");
             var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);

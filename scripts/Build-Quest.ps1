@@ -1,13 +1,16 @@
 param(
  [Parameter(Mandatory=$true)][string]$UnityExe,
  [Parameter(Mandatory=$true)][string]$UnityProject,
- [Parameter(Mandatory=$true)][string]$GameDir,
+ [string]$GameDir,
+ [string]$CompiledDll,
  [string]$InteropDir,
  [string]$LoaderDir,
  [string]$BoneLibPath,
  [switch]$PrepareOnly
 )
 $ErrorActionPreference='Stop'
+if(!$PrepareOnly -and !$CompiledDll -and !$GameDir){throw 'Supply -CompiledDll from a successful code-only build or -GameDir for local compilation'}
+if($CompiledDll -and !(Test-Path -LiteralPath $CompiledDll -PathType Leaf)){throw 'Compiled DLL missing'}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $UnityProject=(Resolve-Path $UnityProject).Path
 if(!(Test-Path $UnityExe)){throw 'Unity executable missing'}
@@ -24,6 +27,8 @@ function RunUnity([string]$method,[string]$log){
   $argsList=@('-batchmode','-quit','-projectPath',$UnityProject,'-buildTarget','Android','-executeMethod',$method,'-logFile',$log)
   $p=Start-Process -FilePath $UnityExe -ArgumentList (($argsList|ForEach-Object{'"'+$_+'"'}) -join ' ') -Wait -PassThru
   if($p.ExitCode -ne 0){throw "Unity failed: $log"}
+  if(!(Test-Path -LiteralPath $log)){throw 'Unity log missing'}
+  if(Select-String -LiteralPath $log -Pattern 'error CS[0-9]+:','Shader error in','Scripts have compiler errors' -Quiet){throw "Unity compiler errors: $log"}
 }
 RunUnity 'MarrowFood.Editor.MarrowIntegration.Prepare' (Join-Path $logs 'prepare.log')
 if($PrepareOnly){Write-Host 'Prepared drafts. Assign surface cards and inspect grips in Unity before packing.';return}
@@ -32,6 +37,11 @@ if(Test-Path $stage){Remove-Item $stage -Recurse -Force}
 $code=Join-Path $stage 'CodeMod/Mods'
 $pallet=Join-Path $stage 'ContentMod/roxas458.MarrowFood'
 New-Item -ItemType Directory -Force $code,$pallet | Out-Null
+if($CompiledDll){
+  $assembly=[System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $CompiledDll).Path)
+  if($assembly.Name -ne 'MarrowFood' -or $assembly.Version.ToString() -ne '0.8.1.0'){throw 'Expected MarrowFood 0.8.1 assembly'}
+  Copy-Item -LiteralPath $CompiledDll -Destination (Join-Path $code 'MarrowFood.dll')
+}else{
 $buildArgs=@('build',(Join-Path $root 'src/MarrowFood/MarrowFood.csproj'),'-c','Release',"-p:GameDir=$GameDir")
 if($InteropDir){$buildArgs+="-p:InteropDir=$InteropDir"}
 if($LoaderDir){$buildArgs+="-p:LoaderDir=$LoaderDir"}
@@ -39,6 +49,7 @@ if($BoneLibPath){$buildArgs+="-p:BoneLibPath=$BoneLibPath"}
 & dotnet @buildArgs
 if($LASTEXITCODE -ne 0){throw 'Game DLL compilation failed'}
 Copy-Item (Join-Path $root 'src/MarrowFood/bin/Release/net6.0/MarrowFood.dll') $code
+}
 $env:MF_PALLET_OUTPUT=$pallet
 try { RunUnity 'MarrowFood.Editor.MarrowIntegration.PackQuest' (Join-Path $logs 'pack.log') }
 finally { Remove-Item Env:MF_PALLET_OUTPUT -ErrorAction SilentlyContinue }
