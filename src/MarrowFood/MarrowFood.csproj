@@ -6,7 +6,7 @@
     <UsePublicReferences Condition="'$(UsePublicReferences)' == ''">false</UsePublicReferences>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AssemblyName>MarrowFood</AssemblyName>
-    <Version>0.8.2</Version>
+    <Version>0.8.3</Version>
     <GameDir Condition="'$(GameDir)' == ''">$(BONELAB_DIR)</GameDir>
     <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
     <LoaderDir Condition="'$(LoaderDir)' == ''">$(GameDir)/MelonLoader/net6</LoaderDir>

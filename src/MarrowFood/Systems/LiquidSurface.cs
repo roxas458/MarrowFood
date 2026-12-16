@@ -14,14 +14,24 @@ namespace MarrowFood.Systems
         private Vector3 previousVelocity, acceleration, lastPlane;
         private float lastFill=-1;
         private bool initialized;
+        private readonly bool basic;
+        private readonly Vector3 fullScale,fullPosition;
         private Color lastColor;
         internal bool Settling=>acceleration.sqrMagnitude>.0001f || previousVelocity.sqrMagnitude>.0001f;
         internal LiquidSurface(Transform mesh,Renderer renderer,Rigidbody body)
-        { this.mesh=mesh; this.renderer=renderer; this.body=body; Reset(); }
+        { this.mesh=mesh; this.renderer=renderer; this.body=body; fullScale=mesh.localScale;fullPosition=mesh.localPosition; basic=!renderer.sharedMaterial.HasProperty(FillId);Reset(); }
         internal void Reset()
         { previousVelocity=body.velocity; acceleration=Vector3.zero; initialized=false; lastFill=-1; }
         internal void Render(Vessel vessel,float dt)
         {
+            if(basic)
+            {
+                float f=(float)vessel.Fill;renderer.enabled=f>.0001f;
+                mesh.localScale=new Vector3(fullScale.x,fullScale.y*Mathf.Max(.001f,f),fullScale.z);
+                mesh.localPosition=fullPosition+Vector3.down*fullScale.y*(1-f);
+                var basicColor=vessel.Contents;var tint=new Color((float)basicColor.R,(float)basicColor.G,(float)basicColor.B,1);
+                block.SetColor("_BaseColor",tint);block.SetColor("_Color",tint);renderer.SetPropertyBlock(block);return;
+            }
             Vector3 velocity=body.velocity;
             if(dt>0)
             {

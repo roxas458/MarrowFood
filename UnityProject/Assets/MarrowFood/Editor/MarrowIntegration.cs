@@ -30,7 +30,7 @@ namespace MarrowFood.Editor
                 pallet=Pallet.CreatePallet("MarrowFood","roxas458");
                 AssetDatabase.CreateAsset(pallet,PalletPath);
             }
-            pallet.Version="0.8.2";
+            pallet.Version="0.8.3";
             foreach(string name in Names)
             {
                 string dst=Authored+"MF_"+name+".prefab";

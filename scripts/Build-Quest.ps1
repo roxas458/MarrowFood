@@ -35,7 +35,7 @@ function RunUnity([string]$method,[string]$log){
 }
 RunUnity 'MarrowFood.Editor.MarrowIntegration.Prepare' (Join-Path $logs 'prepare.log')
 if($PrepareOnly){Write-Host 'Prepared drafts. Assign surface cards and inspect grips in Unity before packing.';return}
-$zip=Join-Path $out 'MarrowFood-0.8.2-Quest-experimental.zip'
+$zip=Join-Path $out 'MarrowFood-0.8.3-Quest-experimental.zip'
 if(Test-Path -LiteralPath $zip){Remove-Item -LiteralPath $zip -Force}
 $stage=Join-Path $out 'staging'
 if(Test-Path $stage){Remove-Item $stage -Recurse -Force}
@@ -44,7 +44,7 @@ $pallet=Join-Path $stage 'ContentMod/roxas458.MarrowFood'
 New-Item -ItemType Directory -Force $code,$pallet | Out-Null
 if($CompiledDll){
   $assembly=[System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $CompiledDll).Path)
-  if($assembly.Name -ne 'MarrowFood' -or $assembly.Version.ToString() -ne '0.8.2.0'){throw 'Expected MarrowFood 0.8.2 assembly'}
+  if($assembly.Name -ne 'MarrowFood' -or $assembly.Version.ToString() -ne '0.8.3.0'){throw 'Expected MarrowFood 0.8.3 assembly'}
   Copy-Item -LiteralPath $CompiledDll -Destination (Join-Path $code 'MarrowFood.dll')
 }else{
 $buildArgs=@('build',(Join-Path $root 'src/MarrowFood/MarrowFood.csproj'),'-c','Release',"-p:GameDir=$GameDir")

@@ -5,7 +5,7 @@ using MarrowFood.Components;
 using MarrowFood.Systems;
 using MarrowFood.Core;
 
-[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.8.2", "MarrowFood contributors")]
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.8.3", "MarrowFood contributors")]
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 
 namespace MarrowFood
@@ -18,7 +18,7 @@ namespace MarrowFood
         private readonly RuntimeDiagnostics diagnostics=new RuntimeDiagnostics();
         public override void OnInitializeMelon()
         {
-            LoggerInstance.Msg("MarrowFood 0.8.2 — food, packaging and liquid runtime");
+            LoggerInstance.Msg("MarrowFood 0.8.3 — food, packaging and liquid runtime");
             if(!PoolLifecycle.Install(HarmonyInstance)) LoggerInstance.Warning("Pool hooks unavailable; using lazy binding and activation resets.");
         }
 
@@ -26,13 +26,15 @@ namespace MarrowFood
         {
             diagnostics.Frame(Time.unscaledDeltaTime);
             string report=diagnostics.Report(); if(report!=null) LoggerInstance.Msg(report);
+            RuntimeProps.TryMenu(message=>LoggerInstance.Msg(message));
+            var l = Player.GetObjectInHand(Player.LeftHand);
+            var r = Player.GetObjectInHand(Player.RightHand);
+            RuntimeProps.Update(ref l,ref r);
             float now = Time.time;
             if (now < nextSample) return;
             float dt = (float)RuntimePolicy.ClampDelta(Mathf.Max(0,now-lastSample));
             lastSample = now;
             nextSample = now + (float)RuntimePolicy.StepSeconds;
-            var l = Player.GetObjectInHand(Player.LeftHand);
-            var r = Player.GetObjectInHand(Player.RightHand);
             var previousLeft = leftFood;
             var previousRight = rightFood;
             Resolve(l, ref leftObject, ref leftFood);
@@ -51,6 +53,7 @@ namespace MarrowFood
 
         public override void OnSceneWasLoaded(int buildIndex,string sceneName)
         {
+            RuntimeProps.Clear();
             leftObject=rightObject=null; leftFood=rightFood=null;
             lastSample=Time.time; nextSample=0;
             // Do not clear active registries blindly: additive scenes and persistent

@@ -35,6 +35,6 @@ jobs:
           (cd dist/plugin && sha256sum MarrowFood.dll > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: MarrowFood-0.8.2-code-only
+          name: MarrowFood-0.8.3-runtime-experimental
           path: dist/plugin/
           if-no-files-found: error

@@ -16,11 +16,14 @@ namespace MarrowFood.Components
         private PackageDefinition definition;
         private Vessel vessel;
         private bool ready;
+        private bool runtimeCapOpen;
+        private bool runtimeCap;
+        private Transform runtimeLid;
         
         private LineRenderer stream;
         private ParticleSystem splash;
         private double spilled;
-        internal bool IsOpen => ready && cap.Valid && cap.IsOpen;
+        internal bool IsOpen => ready && (runtimeCap?runtimeCapOpen:cap.Valid && cap.IsOpen);
         internal double VolumeMl => ready?vessel.VolumeMl:0;
         internal double Fill => ready?vessel.Fill:0;
         internal float NozzleUpDot { get; private set; }=1;
@@ -46,6 +49,7 @@ namespace MarrowFood.Components
             else return false;
             definition=PackageDefinition.For(kind);
             cap=new InteractiveCap(transform,lid,joint,capBody);
+            runtimeCap=capBody.isKinematic && gameObject.name.StartsWith("MF_Runtime_"); runtimeLid=lid;
             vessel=definition.CreateFull();
             ApplyMass();
             ready=true; LiquidSimulation.Hide(stream); RuntimeScheduler.Add(this);
@@ -56,16 +60,23 @@ namespace MarrowFood.Components
             if(!ready || !cap.Valid) { LiquidSimulation.Hide(stream); return; }
             bool capHeld=cap.IsHeld(left)||cap.IsHeld(right);
             bool held=capHeld||LiquidSimulation.Held(transform,left)||LiquidSimulation.Held(transform,right);
-            if(!RuntimePolicy.NeedsPackageWork(held,body.IsSleeping(),cap.IsOpen,
+            if(!RuntimePolicy.NeedsPackageWork(held,body.IsSleeping(),IsOpen,
                 vessel.VolumeMl>0 && NozzleUpDot<0,cap.NeedsMotion))
             { LiquidSimulation.Hide(stream); return; }
-            cap.Sample(capHeld);
+            if(!runtimeCap)cap.Sample(capHeld);
             // Remains active after release; sleeping inverted packages remain eligible.
             NozzleUpDot=Mathf.Clamp(Vector3.Dot(nozzle.up,Vector3.up),-1f,1f);
             double ml=RequestedPour(dt);
             if(ml<=0 || stream==null) { LiquidSimulation.Hide(stream); return; }
             var result=LiquidSimulation.Pour(vessel,transform,nozzle.position+nozzle.up*.006f,nozzle.up,stream,ml,splash);
             spilled+=result.SpilledMl; if(result.RemovedMl>0) ApplyMass();
+        }
+        internal void ToggleRuntimeCap()
+        {
+            if(!ready||!runtimeCap)return;
+            runtimeCapOpen=!runtimeCapOpen;
+            runtimeLid.localRotation=Quaternion.AngleAxis(runtimeCapOpen?105:0,Vector3.right);
+            body.WakeUp();
         }
         internal double RequestedPour(double dt)
         {
@@ -77,7 +88,7 @@ namespace MarrowFood.Components
         {
             if(!ready)return;
             vessel=definition.CreateFull(); spilled=0; NozzleUpDot=1;
-            cap.Reset(); ApplyMass(); RuntimeScheduler.Add(this);
+            if(runtimeCap){runtimeCapOpen=false;runtimeLid.localRotation=Quaternion.identity;}else cap.Reset(); ApplyMass(); RuntimeScheduler.Add(this);
         }
         private void OnEnable()
         {

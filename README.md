@@ -1,11 +1,2 @@
 # MarrowFood
-Interactive food and drinks for BONELAB Patch 6 / Quest 3.
-
-## 0.8.2 — Android Pallet Build Preparation
-Fixes SDK joint authoring and adds hand-pose assignment, surface-card discovery, stronger editor validation and explicit batch completion checks. The previous 0.8.1 DLL compiled successfully against Patch 6 references. This revision is not yet a playable release: a licensed Unity Android build and Quest device test are required.
-
-- [CI actions](https://github.com/roxas458/MarrowFood/actions)
-- [Full Quest build](docs/quest-build.md)
-- [Tester guide](docs/tester-guide.md)
-
-Code-only artifacts do not contain playable content. No game dependencies are distributed.
+0.8.3 — experimental runtime-only alternative for BONELAB Patch 6. The DLL creates nine basic props in BoneMenu without an Android pallet. Custom proximity grab and menu-controlled caps are not native Marrow grips; visual and audio features are reduced. Full SDK path remains optional. No headset validation yet. See [tester guide](docs/tester-guide.md). CI publishes the runtime DLL only after actual reference compilation succeeds.
