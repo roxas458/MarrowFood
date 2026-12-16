@@ -2,6 +2,7 @@ using System;
 using MelonLoader;
 using MarrowFood.Core;
 using UnityEngine;
+using MarrowFood.Systems;
 
 namespace MarrowFood.Components
 {
@@ -50,7 +51,8 @@ namespace MarrowFood.Components
             body.mass = originalMass;
             ShowStage();
         }
-        private void OnEnable() { if (ready) ResetFood(); }
+        internal void OnFreshSpawn() { if(ready)ResetFood(); }
+        private void OnEnable() { if (ready && !PoolLifecycle.Installed) ResetFood(); }
         private void OnDisable()
         {
             if(bite!=null)bite.Stop();
@@ -82,7 +84,7 @@ namespace MarrowFood.Components
             state.Step(false, false, 0);
             // Do not destroy an object while the game's grip still owns it.
             // Temporary inactive root: pool-return integration needs SDK validation.
-            if (state.Remaining == 0) gameObject.SetActive(false);
+            if (state.Remaining == 0 && !PoolLifecycle.TryDespawn(gameObject)) gameObject.SetActive(false);
         }
     }
 }

@@ -88,11 +88,16 @@ namespace MarrowFood.Components
             var result=LiquidSimulation.Pour(vessel,transform,edge+outward*.003f,outward,stream,ml,splash);
             spilled+=result.SpilledMl; if(result.RemovedMl>0) Refresh();
         }
-        private void OnEnable()
+        internal void OnFreshSpawn()
         {
             if(!ready)return;
             vessel=new Vessel(mug?350:250,mug?.26:.16,Liquid.Water);
             spilled=drunk=0; nextSip=0; surface.Reset(); Refresh(); RuntimeScheduler.Add(this);
+        }
+        private void OnEnable()
+        {
+            if(!ready)return;
+            if(!PoolLifecycle.Installed)OnFreshSpawn(); else RuntimeScheduler.Add(this);
         }
         private void OnDisable()
         {

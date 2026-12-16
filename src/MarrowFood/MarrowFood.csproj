@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AssemblyName>MarrowFood</AssemblyName>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <GameDir Condition="'$(GameDir)' == ''">$(BONELAB_DIR)</GameDir>
     <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
     <LoaderDir Condition="'$(LoaderDir)' == ''">$(GameDir)/MelonLoader/net6</LoaderDir>
@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="../MarrowFood.Core/*.cs" Link="Core/%(Filename)%(Extension)" />
     <Reference Include="$(InteropDir)/*.dll"><Private>false</Private></Reference>
+    <Reference Include="$(LoaderDir)/0Harmony.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/MelonLoader.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/Il2CppInterop.Runtime.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/Il2CppInterop.Common.dll"><Private>false</Private></Reference>
@@ -20,6 +21,9 @@
   </ItemGroup>
   <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(InteropDir)/UnityEngine.CoreModule.dll')" Text="Set InteropDir to matching BONELAB IL2CPP assemblies."/>
+    <Error Condition="!Exists('$(LoaderDir)/0Harmony.dll')" Text="Missing matching Harmony assembly."/>
+    <Error Condition="!Exists('$(InteropDir)/Il2CppSLZ.Marrow.dll')" Text="Missing Marrow interop assembly."/>
+    <Error Condition="!Exists('$(LoaderDir)/Il2CppInterop.Runtime.dll')" Text="Missing matching IL2CPP interop runtime."/>
     <Error Condition="!Exists('$(LoaderDir)/MelonLoader.dll')" Text="Set LoaderDir to matching loader managed assemblies."/>
     <Error Condition="!Exists('$(BoneLibPath)')" Text="Set BoneLibPath to installed BoneLib.dll."/>
   </Target>

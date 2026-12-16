@@ -1,0 +1,169 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+using SLZ.Marrow;
+using SLZ.Marrow.Interaction;
+using SLZ.Marrow.Pool;
+using SLZ.Marrow.Warehouse;
+using SLZ.MarrowEditor;
+
+namespace MarrowFood.Editor
+{
+    // Requires Extended Marrow SDK package and its matching companion scripts.
+    public static class MarrowIntegration
+    {
+        const string Generated="Assets/MarrowFood/Generated/";
+        const string Authored="Assets/MarrowFood/Authored/";
+        const string PalletPath=Authored+"MarrowFood.asset";
+        static readonly string[] Names={"Apple","Bread","Sandwich","Cheese","Water","Juice","Milk","Glass","Mug"};
+
+        [MenuItem("MarrowFood/SDK/Prepare Pallet")]
+        public static void Prepare()
+        {
+            AllAssetGenerator.Generate();
+            Directory.CreateDirectory(Authored); AssetDatabase.Refresh();
+            var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);
+            if(pallet==null)
+            {
+                pallet=Pallet.CreatePallet("MarrowFood","roxas458");
+                AssetDatabase.CreateAsset(pallet,PalletPath);
+            }
+            pallet.Version="0.7.0";
+            foreach(string name in Names)
+            {
+                string dst=Authored+"MF_"+name+".prefab";
+                // Keep authored copies and user tuning on subsequent runs.
+                if(AssetDatabase.LoadAssetAtPath<GameObject>(dst)==null &&
+                    !AssetDatabase.CopyAsset(Generated+"MF_"+name+".prefab",dst))
+                    throw new InvalidOperationException("Could not copy "+name);
+                var root=PrefabUtility.LoadPrefabContents(dst);
+                try
+                {
+                    Configure(root,name);
+                    PrefabUtility.SaveAsPrefabAsset(root,dst);
+                }
+                finally{PrefabUtility.UnloadPrefabContents(root);}
+                var crate=pallet.Crates.OfType<SpawnableCrate>().FirstOrDefault(c=>c.Title==name);
+                if(crate==null)
+                {
+                    crate=Crate.CreateCrateT<SpawnableCrate>(pallet,name,new MarrowGameObject(AssetDatabase.AssetPathToGUID(dst)));
+                    AssetDatabase.CreateAsset(crate,Authored+name+".crate.asset");
+                    pallet.Crates.Add(crate);
+                }
+                crate.Pallet=pallet;
+                crate.MainAsset=new MarrowGameObject(AssetDatabase.AssetPathToGUID(dst));
+                EditorUtility.SetDirty(crate);
+            }
+            EditorUtility.SetDirty(pallet);AssetDatabase.SaveAssets();AssetDatabase.Refresh();
+            Selection.activeObject=pallet;
+            Debug.Log("Nine Marrow crates prepared. Assign surface cards and inspect grip poses before packing.");
+        }
+        static T Ensure<T>(GameObject go) where T:Component
+        { var found=go.GetComponent<T>();return found!=null?found:go.AddComponent<T>(); }
+        static void Configure(GameObject root,string name)
+        {
+            var entity=Ensure<MarrowEntity>(root); Ensure<Poolee>(root);
+            // SDK utility populates body/joint metadata. Only call it when a joint is missing;
+            // upstream utility has an existing-joint loop defect in some versions.
+            bool needs=root.GetComponentsInChildren<Rigidbody>(true).Any(rb=>rb.GetComponent<MarrowBody>()==null ||
+                rb.GetComponents<ConfigurableJoint>().Length>rb.GetComponents<MarrowJoint>().Length);
+            if(needs)
+            {
+                foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
+                {
+                    Ensure<MarrowBody>(rb.gameObject);
+                    if(rb.GetComponents<ConfigurableJoint>().Length!=rb.GetComponents<MarrowJoint>().Length)
+                    {
+                        if(rb.GetComponents<MarrowJoint>().Length!=0)
+                            throw new InvalidOperationException("Partial MarrowJoint setup; repair authored prefab manually.");
+                    }
+                }
+                MarrowEntityEditor.PopulateMarrowComponents(root);
+            }
+            foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
+            {
+                var host=Ensure<InteractableHost>(rb.gameObject);
+                var impact=Ensure<ImpactProperties>(rb.gameObject);
+                impact.decalType=ImpactProperties.DecalType.None;
+                var grip=rb.GetComponent<SphereGrip>();
+                if(grip==null)
+                {
+                    grip=rb.gameObject.AddComponent<SphereGrip>();
+                    grip.autoConfigure=true; grip.targetTransform=rb.transform;
+                    grip.primaryMovementAxis=Vector3.up; grip.secondaryMovementAxis=Vector3.forward;
+                    grip.gripOptions=InteractionOptions.MultipleHands|InteractionOptions.SwitchHands;
+                    grip.priority=1; grip.isThrowable=true;
+                    grip.minBreakForce=100;grip.maxBreakForce=500;
+                    grip.defaultGripDistance=.06f;grip.radius=rb.transform==root.transform?.045f:.017f;
+                    grip.handleAmplifyCurve=AnimationCurve.Linear(0,1,1,1);
+                }
+                grip.gripColliders=rb.GetComponentsInChildren<Collider>(true)
+                    .Where(c=>!c.isTrigger && c.attachedRigidbody==rb).ToArray();
+                if(grip.gripColliders.Length==0)throw new InvalidOperationException("No grip colliders on "+rb.name);
+                // Only apply user-selected, resolvable surface cards; never invent a barcode.
+                string env=Environment.GetEnvironmentVariable("MF_SURFACE_"+name.ToUpperInvariant());
+                if(!string.IsNullOrWhiteSpace(env))
+                {
+                    var card=new DataCardReference<SurfaceDataCard>(env);
+                    if(!card.TryGetDataCard(out var data)||data==null)
+                        throw new InvalidOperationException("Unknown surface card for "+name+": "+env);
+                    impact.SurfaceDataCard=card;
+                    foreach(var collider in grip.gripColliders)
+                        collider.sharedMaterial=data.PhysicsMaterial.EditorAsset;
+                }
+                EditorUtility.SetDirty(host);EditorUtility.SetDirty(grip);EditorUtility.SetDirty(impact);
+            }
+            entity.ValidateComponent();
+        }
+
+        [MenuItem("MarrowFood/SDK/Validate Pallet")]
+        public static void Validate()
+        {
+            var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);
+            if(pallet==null||pallet.Crates.Count!=Names.Length)throw new InvalidOperationException("Prepare all nine crates first.");
+            foreach(string name in Names)
+            {
+                var crate=pallet.Crates.OfType<SpawnableCrate>().Single(c=>c.Title==name);
+                var root=crate.MainGameObject.EditorAsset;
+                if(root==null||root.GetComponent<MarrowEntity>()==null||root.GetComponent<Poolee>()==null)
+                    throw new InvalidOperationException("Missing entity/poolee: "+name);
+                foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
+                {
+                    var grip=rb.GetComponent<SphereGrip>();var impact=rb.GetComponent<ImpactProperties>();
+                    if(grip==null||grip.gripColliders==null||grip.gripColliders.Length==0||
+                        rb.GetComponent<InteractableHost>()==null||rb.GetComponent<MarrowBody>()==null)
+                        throw new InvalidOperationException("Incomplete grip/body: "+rb.name);
+                    if(impact==null||impact.SurfaceDataCard==null||!impact.SurfaceDataCard.TryGetDataCard(out var card)||card==null)
+                        throw new InvalidOperationException("Assign a valid SurfaceDataCard to "+name+"/"+rb.name);
+                }
+            }
+        }
+
+        [MenuItem("MarrowFood/SDK/Pack Quest")]
+        public static void PackQuest()
+        {
+            Validate();
+            if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
+                throw new InvalidOperationException("Switch Unity build target to Android first (batch: -buildTarget Android).");
+            var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);
+            if(!PalletPackerEditor.PackPallet(pallet,out var result)||result==null||!string.IsNullOrEmpty(result.Error))
+                throw new InvalidOperationException("Marrow pack failed: "+result?.Error);
+            string packed=AddressablesManager.EvaluateProfileValueBuildPathForPallet(pallet,AddressablesManager.ProfilePalletID);
+            if(!Directory.Exists(packed)||!File.Exists(Path.Combine(packed,"pallet.json")))
+                throw new InvalidOperationException("Packed pallet.json not found: "+packed);
+            string output=Environment.GetEnvironmentVariable("MF_PALLET_OUTPUT");
+            if(!string.IsNullOrWhiteSpace(output))
+            {
+                Directory.CreateDirectory(output);
+                foreach(var f in Directory.GetFiles(packed,"*",SearchOption.AllDirectories))
+                {
+                    string target=Path.Combine(output,f.Substring(packed.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Length+1));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(f,target,true);
+                }
+            }
+            Debug.Log("Quest pallet exported: "+packed);
+        }
+    }
+}

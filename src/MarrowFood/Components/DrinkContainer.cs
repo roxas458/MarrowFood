@@ -73,11 +73,16 @@ namespace MarrowFood.Components
             return PackageFlow.Request(vessel,definition,IsOpen,NozzleUpDot,dt);
         }
         private void ApplyMass() { body.mass=(float)Math.Max(.01,vessel.MassKg); }
-        private void OnEnable()
+        internal void OnFreshSpawn()
         {
             if(!ready)return;
             vessel=definition.CreateFull(); spilled=0; NozzleUpDot=1;
             cap.Reset(); ApplyMass(); RuntimeScheduler.Add(this);
+        }
+        private void OnEnable()
+        {
+            if(!ready)return;
+            if(!PoolLifecycle.Installed)OnFreshSpawn(); else RuntimeScheduler.Add(this);
         }
         private void OnDisable()
         {

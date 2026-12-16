@@ -1,0 +1,32 @@
+name: Quest experimental build (local SDK runner)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quest:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Windows, marrow-sdk]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate configured local dependencies
+        shell: pwsh
+        run: |
+          foreach ($n in 'MF_UNITY_EXE','MF_UNITY_PROJECT','BONELAB_DIR') {
+            if (-not [Environment]::GetEnvironmentVariable($n)) { throw "Missing $n on runner" }
+          }
+      - name: Build game DLL and Android content
+        shell: pwsh
+        run: |
+          ./scripts/Build-Quest.ps1 -UnityExe $env:MF_UNITY_EXE -UnityProject $env:MF_UNITY_PROJECT -GameDir $env:BONELAB_DIR -InteropDir $env:MF_INTEROP_DIR -LoaderDir $env:MF_LOADER_DIR -BoneLibPath $env:MF_BONELIB_PATH
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarrowFood-0.7.0-Quest-experimental
+          path: dist/MarrowFood-0.7.0-Quest-experimental.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quest-build-logs
+          path: dist/logs/
+          if-no-files-found: ignore

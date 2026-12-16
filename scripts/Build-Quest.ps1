@@ -1,0 +1,50 @@
+param(
+ [Parameter(Mandatory=$true)][string]$UnityExe,
+ [Parameter(Mandatory=$true)][string]$UnityProject,
+ [Parameter(Mandatory=$true)][string]$GameDir,
+ [string]$InteropDir,
+ [string]$LoaderDir,
+ [string]$BoneLibPath,
+ [switch]$PrepareOnly
+)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$UnityProject=(Resolve-Path $UnityProject).Path
+if(!(Test-Path $UnityExe)){throw 'Unity executable missing'}
+if(!(Test-Path (Join-Path $UnityProject 'ProjectSettings/ProjectVersion.txt'))){throw 'Use an existing Extended SDK project'}
+if((Get-Content (Join-Path $UnityProject 'ProjectSettings/ProjectVersion.txt') -Raw) -notmatch '2021\.3\.16f1'){throw 'Expected Patch 6 Unity 2021.3.16f1 project'}
+$out=Join-Path $root 'dist'
+New-Item -ItemType Directory -Force $out | Out-Null
+$logs=Join-Path $out 'logs'
+New-Item -ItemType Directory -Force $logs | Out-Null
+$dest=Join-Path $UnityProject 'Assets/MarrowFood'
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item (Join-Path $root 'UnityProject/Assets/MarrowFood/*') $dest -Recurse -Force
+function RunUnity([string]$method,[string]$log){
+  $argsList=@('-batchmode','-quit','-projectPath',$UnityProject,'-buildTarget','Android','-executeMethod',$method,'-logFile',$log)
+  $p=Start-Process -FilePath $UnityExe -ArgumentList (($argsList|ForEach-Object{'"'+$_+'"'}) -join ' ') -Wait -PassThru
+  if($p.ExitCode -ne 0){throw "Unity failed: $log"}
+}
+RunUnity 'MarrowFood.Editor.MarrowIntegration.Prepare' (Join-Path $logs 'prepare.log')
+if($PrepareOnly){Write-Host 'Prepared drafts. Assign surface cards and inspect grips in Unity before packing.';return}
+$stage=Join-Path $out 'staging'
+if(Test-Path $stage){Remove-Item $stage -Recurse -Force}
+$code=Join-Path $stage 'CodeMod/Mods'
+$pallet=Join-Path $stage 'ContentMod/roxas458.MarrowFood'
+New-Item -ItemType Directory -Force $code,$pallet | Out-Null
+$buildArgs=@('build',(Join-Path $root 'src/MarrowFood/MarrowFood.csproj'),'-c','Release',"-p:GameDir=$GameDir")
+if($InteropDir){$buildArgs+="-p:InteropDir=$InteropDir"}
+if($LoaderDir){$buildArgs+="-p:LoaderDir=$LoaderDir"}
+if($BoneLibPath){$buildArgs+="-p:BoneLibPath=$BoneLibPath"}
+& dotnet @buildArgs
+if($LASTEXITCODE -ne 0){throw 'Game DLL compilation failed'}
+Copy-Item (Join-Path $root 'src/MarrowFood/bin/Release/net6.0/MarrowFood.dll') $code
+$env:MF_PALLET_OUTPUT=$pallet
+try { RunUnity 'MarrowFood.Editor.MarrowIntegration.PackQuest' (Join-Path $logs 'pack.log') }
+finally { Remove-Item Env:MF_PALLET_OUTPUT -ErrorAction SilentlyContinue }
+if(!(Test-Path (Join-Path $pallet 'pallet.json'))){throw 'Missing pallet.json'}
+if(!(Get-ChildItem $pallet -Recurse -File | Where-Object {$_.Extension -eq '.bundle'})){throw 'Missing Android asset bundles'}
+Copy-Item (Join-Path $root 'docs/quest-build.md') (Join-Path $stage 'INSTALL.md')
+$zip=Join-Path $out 'MarrowFood-0.7.0-Quest-experimental.zip'
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+Get-FileHash $zip -Algorithm SHA256
