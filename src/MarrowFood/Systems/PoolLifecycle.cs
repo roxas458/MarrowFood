@@ -8,7 +8,7 @@ namespace MarrowFood.Systems
     internal static class PoolLifecycle
     {
         internal static bool Installed {get;private set;}
-        internal static bool Install(Harmony harmony)
+        internal static bool Install(global::HarmonyLib.Harmony harmony)
         {
             var spawn=AccessTools.Method(typeof(Poolee),"OnSpawnEvent",Type.EmptyTypes);
             var despawn=AccessTools.Method(typeof(Poolee),"OnDespawnEvent",Type.EmptyTypes);
