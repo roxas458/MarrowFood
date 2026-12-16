@@ -3,7 +3,7 @@ using MelonLoader;
 using UnityEngine;
 using MarrowFood.Components;
 
-[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.2.0", "MarrowFood contributors")]
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.3.0", "MarrowFood contributors")]
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 
 namespace MarrowFood
@@ -15,7 +15,7 @@ namespace MarrowFood
         private float nextSample, lastSample;
         public override void OnInitializeMelon()
         {
-            LoggerInstance.Msg("MarrowFood 0.2.0 — food runtime");
+            LoggerInstance.Msg("MarrowFood 0.3.0 — food and packaging runtime");
         }
 
         public override void OnUpdate()
@@ -50,6 +50,13 @@ namespace MarrowFood
             // A direct named child is the serialized marker; no custom scripts in the pallet.
             for (Transform t = held.transform; t != null; t = t.parent)
             {
+                if (t.Find("MF_Drink_v1") != null)
+                {
+                    var drink=t.GetComponent<DrinkContainer>();
+                    if(drink==null) drink=t.gameObject.AddComponent<DrinkContainer>();
+                    drink.Prepare();
+                    return;
+                }
                 if (t.Find("MF_Food_v1") == null) continue;
                 food = t.GetComponent<EdibleItem>();
                 if (food == null) food = t.gameObject.AddComponent<EdibleItem>();

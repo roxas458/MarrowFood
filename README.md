@@ -1,11 +1,12 @@
 # MarrowFood
 Interactive food and drinks for BONELAB Patch 6 / Quest 3.
 
-## 0.2.0 — Interactive Food & Eating System
-Source development milestone: portable liquid and bite simulation, experimental IL2CPP food component, held-object binding via BoneLib, staged visuals, sound and crumbs, Unity food prefab generator. Not an installable release. Core tests run in GitHub Actions; game references and Unity/Quest validation are required.
+## 0.3.0 — Interactive Packaging & Physical Cap System
+Source development milestone. Adds drink container state, physical flip-top cap runtime, joint latch and procedural drink prefab generator to the eating system. Not an installable release. Stream rendering and automatic transfer are not included yet.
 
 - Core: `dotnet run --project tests/MarrowFood.Tests -c Release`
-- Game plugin and prefab generation: [integration guide](docs/food-integration.md)
+- [Food integration](docs/food-integration.md)
+- [Packaging integration](docs/packaging-integration.md)
 - [Architecture](docs/architecture.md)
 
-Do not commit game binaries or generated proprietary interop assemblies.
+CI tests the portable core only. Game DLL and Android pallet require matching external SDK and interop assemblies. No game binaries are distributed.
