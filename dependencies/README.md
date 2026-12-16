@@ -1,0 +1,2 @@
+# Local dependencies
+Future game plugin builds require matching BONELAB IL2CPP interop assemblies, MelonLoader/LemonLoader and BoneLib. Keep these files locally, not in Git. Exact references will be established from the target installation.
