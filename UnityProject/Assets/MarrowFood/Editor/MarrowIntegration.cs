@@ -30,7 +30,7 @@ namespace MarrowFood.Editor
                 pallet=Pallet.CreatePallet("MarrowFood","roxas458");
                 AssetDatabase.CreateAsset(pallet,PalletPath);
             }
-            pallet.Version="0.8.1";
+            pallet.Version="0.8.2";
             foreach(string name in Names)
             {
                 string dst=Authored+"MF_"+name+".prefab";
@@ -58,29 +58,31 @@ namespace MarrowFood.Editor
             }
             EditorUtility.SetDirty(pallet);AssetDatabase.SaveAssets();AssetDatabase.Refresh();
             Selection.activeObject=pallet;
-            Debug.Log("Nine Marrow crates prepared. Assign surface cards and inspect grip poses before packing.");
+            Debug.Log("MF_QUEST_PREPARE_COMPLETE: nine crates authored; validate surfaces and grips before packing.");
         }
         static T Ensure<T>(GameObject go) where T:Component
         { var found=go.GetComponent<T>();return found!=null?found:go.AddComponent<T>(); }
         static void Configure(GameObject root,string name)
         {
             var entity=Ensure<MarrowEntity>(root); Ensure<Poolee>(root);
-            // SDK utility populates body/joint metadata. Only call it when a joint is missing;
-            // upstream utility has an existing-joint loop defect in some versions.
-            bool needs=root.GetComponentsInChildren<Rigidbody>(true).Any(rb=>rb.GetComponent<MarrowBody>()==null ||
-                rb.GetComponents<ConfigurableJoint>().Length>rb.GetComponents<MarrowJoint>().Length);
-            if(needs)
+            // Bind each native joint explicitly; the upstream population helper
+            // can loop indefinitely on an existing MarrowJoint in this revision.
+            foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
             {
-                foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
+                Ensure<MarrowBody>(rb.gameObject);
+                var native=rb.GetComponents<ConfigurableJoint>();
+                var wrappers=rb.GetComponents<MarrowJoint>();
+                if(wrappers.Length>native.Length)
+                    throw new InvalidOperationException("Unexpected extra MarrowJoint on "+rb.name);
+                for(int i=0;i<native.Length;i++)
                 {
-                    Ensure<MarrowBody>(rb.gameObject);
-                    if(rb.GetComponents<ConfigurableJoint>().Length!=rb.GetComponents<MarrowJoint>().Length)
-                    {
-                        if(rb.GetComponents<MarrowJoint>().Length!=0)
-                            throw new InvalidOperationException("Partial MarrowJoint setup; repair authored prefab manually.");
-                    }
+                    var wrapper=i<wrappers.Length?wrappers[i]:rb.gameObject.AddComponent<MarrowJoint>();
+                    var serialized=new SerializedObject(wrapper);
+                    var field=serialized.FindProperty("_configurableJoint");
+                    if(field==null)throw new InvalidOperationException("Unsupported SDK: missing MarrowJoint._configurableJoint");
+                    field.objectReferenceValue=native[i];
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
-                MarrowEntityEditor.PopulateMarrowComponents(root);
             }
             foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
             {
@@ -99,6 +101,8 @@ namespace MarrowFood.Editor
                     grip.defaultGripDistance=.06f;grip.radius=rb.transform==root.transform?.045f:.017f;
                     grip.handleAmplifyCurve=AnimationCurve.Linear(0,1,1,1);
                 }
+                if(grip.handPose==null)
+                    grip.handPose=LoadPose(rb.transform==root.transform?"SphereGrip":"PinchGrip");
                 grip.gripColliders=rb.GetComponentsInChildren<Collider>(true)
                     .Where(c=>!c.isTrigger && c.attachedRigidbody==rb).ToArray();
                 if(grip.gripColliders.Length==0)throw new InvalidOperationException("No grip colliders on "+rb.name);
@@ -118,6 +122,29 @@ namespace MarrowFood.Editor
             entity.ValidateComponent();
         }
 
+        static HandPose LoadPose(string name)
+        {
+            string exact="Assets/ExtendedSDK/Data/HandPose/"+name+".asset";
+            var pose=AssetDatabase.LoadAssetAtPath<HandPose>(exact);
+            if(pose!=null)return pose;
+            var matches=AssetDatabase.FindAssets(name+" t:HandPose")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p=>Path.GetFileNameWithoutExtension(p)==name)
+                .Select(AssetDatabase.LoadAssetAtPath<HandPose>).Where(p=>p!=null).ToArray();
+            if(matches.Length!=1)
+                throw new InvalidOperationException("Expected exactly one SDK hand pose: "+name);
+            return matches[0];
+        }
+
+        [MenuItem("MarrowFood/SDK/List Surface Cards")]
+        public static void ListSurfaceCards()
+        {
+            if(!AssetWarehouse.ready)
+                throw new InvalidOperationException("Load the Marrow warehouse in Unity first.");
+            foreach(var card in AssetWarehouse.Instance.GetDataCards().OfType<SurfaceDataCard>().OrderBy(c=>c.Title))
+                Debug.Log(card.Title+" | "+card.Barcode.ID);
+        }
+
         [MenuItem("MarrowFood/SDK/Validate Pallet")]
         public static void Validate()
         {
@@ -134,9 +161,11 @@ namespace MarrowFood.Editor
                 foreach(var rb in root.GetComponentsInChildren<Rigidbody>(true))
                 {
                     var grip=rb.GetComponent<SphereGrip>();var impact=rb.GetComponent<ImpactProperties>();
-                    if(grip==null||grip.gripColliders==null||grip.gripColliders.Length==0||
+                    if(grip==null||grip.handPose==null||grip.gripColliders==null||grip.gripColliders.Length==0||
                         rb.GetComponent<InteractableHost>()==null||rb.GetComponent<MarrowBody>()==null)
                         throw new InvalidOperationException("Incomplete grip/body: "+rb.name);
+                    if(rb.GetComponents<ConfigurableJoint>().Length!=rb.GetComponents<MarrowJoint>().Length)
+                        throw new InvalidOperationException("Joint metadata mismatch: "+rb.name);
                     if(impact==null||impact.SurfaceDataCard==null||!impact.SurfaceDataCard.TryGetDataCard(out var card)||card==null)
                         throw new InvalidOperationException("Assign a valid SurfaceDataCard to "+name+"/"+rb.name);
                 }
@@ -178,7 +207,7 @@ namespace MarrowFood.Editor
                     Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(f,target,true);
                 }
             }
-            Debug.Log("Quest pallet exported: "+packed);
+            Debug.Log("MF_QUEST_PACK_COMPLETE: "+packed);
         }
     }
 }

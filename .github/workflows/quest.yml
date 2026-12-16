@@ -21,8 +21,8 @@ jobs:
           ./scripts/Build-Quest.ps1 -UnityExe $env:MF_UNITY_EXE -UnityProject $env:MF_UNITY_PROJECT -GameDir $env:BONELAB_DIR -InteropDir $env:MF_INTEROP_DIR -LoaderDir $env:MF_LOADER_DIR -BoneLibPath $env:MF_BONELIB_PATH
       - uses: actions/upload-artifact@v4
         with:
-          name: MarrowFood-0.8.1-Quest-experimental
-          path: dist/MarrowFood-0.8.1-Quest-experimental.zip
+          name: MarrowFood-0.8.2-Quest-experimental
+          path: dist/MarrowFood-0.8.2-Quest-experimental.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,4 +1,4 @@
-# MarrowFood 0.8.1 — experimental test checklist
+# MarrowFood 0.8.2 — experimental test checklist
 
 Do not install the code-only CI artifact as a complete mod. It contains the real compiled code if CI succeeds, but no spawnable content. The full Quest ZIP must contain the code DLL and the Android pallet. This is not an APK.
 
