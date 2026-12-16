@@ -1,0 +1,40 @@
+name: Patch 6 game DLL compile
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fetch pinned BoneLib reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bonelib"
+          curl --fail --location --retry 3 'https://thunderstore.io/package/download/bonelib/BoneLib/3.2.2/' -o "$RUNNER_TEMP/bonelib.zip"
+          unzip -q "$RUNNER_TEMP/bonelib.zip" -d "$RUNNER_TEMP/bonelib"
+          ref="$(find "$RUNNER_TEMP/bonelib" -type f -name BoneLib.dll -print -quit)"
+          test -n "$ref"
+          echo "MF_BONELIB_PATH=$ref" >> "$GITHUB_ENV"
+          sha256sum "$ref"
+      - name: Compile full game plugin against Patch 6 public references
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build src/MarrowFood/MarrowFood.csproj -c Release -p:UsePublicReferences=true "-p:BoneLibPath=$MF_BONELIB_PATH" --nologo
+          mkdir -p dist/plugin
+          cp src/MarrowFood/bin/Release/net6.0/MarrowFood.dll dist/plugin/
+          cp docs/tester-guide.md dist/plugin/README.md
+          (cd dist/plugin && sha256sum MarrowFood.dll > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MarrowFood-0.8.0-code-only
+          path: dist/plugin/
+          if-no-files-found: error

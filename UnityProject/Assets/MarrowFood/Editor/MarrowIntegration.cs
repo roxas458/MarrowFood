@@ -30,7 +30,7 @@ namespace MarrowFood.Editor
                 pallet=Pallet.CreatePallet("MarrowFood","roxas458");
                 AssetDatabase.CreateAsset(pallet,PalletPath);
             }
-            pallet.Version="0.7.0";
+            pallet.Version="0.8.0";
             foreach(string name in Names)
             {
                 string dst=Authored+"MF_"+name+".prefab";
@@ -123,9 +123,11 @@ namespace MarrowFood.Editor
         {
             var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);
             if(pallet==null||pallet.Crates.Count!=Names.Length)throw new InvalidOperationException("Prepare all nine crates first.");
+            var barcodes=new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
             foreach(string name in Names)
             {
                 var crate=pallet.Crates.OfType<SpawnableCrate>().Single(c=>c.Title==name);
+                if(string.IsNullOrEmpty(crate.Barcode.ID)||!barcodes.Add(crate.Barcode.ID))throw new InvalidOperationException("Missing/duplicate crate barcode: "+name);
                 var root=crate.MainGameObject.EditorAsset;
                 if(root==null||root.GetComponent<MarrowEntity>()==null||root.GetComponent<Poolee>()==null)
                     throw new InvalidOperationException("Missing entity/poolee: "+name);
@@ -150,7 +152,7 @@ namespace MarrowFood.Editor
             var pallet=AssetDatabase.LoadAssetAtPath<Pallet>(PalletPath);
             if(!PalletPackerEditor.PackPallet(pallet,out var result)||result==null||!string.IsNullOrEmpty(result.Error))
                 throw new InvalidOperationException("Marrow pack failed: "+result?.Error);
-            string packed=AddressablesManager.EvaluateProfileValueBuildPathForPallet(pallet,AddressablesManager.ProfilePalletID);
+            string packed=Path.GetFullPath(AddressablesManager.EvaluateProfileValueBuildPathForPallet(pallet,AddressablesManager.ProfilePalletID)).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
             if(!Directory.Exists(packed)||!File.Exists(Path.Combine(packed,"pallet.json")))
                 throw new InvalidOperationException("Packed pallet.json not found: "+packed);
             string output=Environment.GetEnvironmentVariable("MF_PALLET_OUTPUT");
@@ -159,7 +161,7 @@ namespace MarrowFood.Editor
                 Directory.CreateDirectory(output);
                 foreach(var f in Directory.GetFiles(packed,"*",SearchOption.AllDirectories))
                 {
-                    string target=Path.Combine(output,f.Substring(packed.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar).Length+1));
+                    string target=Path.Combine(output,f.Substring(packed.Length+1));
                     Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(f,target,true);
                 }
             }

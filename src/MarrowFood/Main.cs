@@ -5,7 +5,7 @@ using MarrowFood.Components;
 using MarrowFood.Systems;
 using MarrowFood.Core;
 
-[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.7.0", "MarrowFood contributors")]
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.8.0", "MarrowFood contributors")]
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 
 namespace MarrowFood
@@ -18,7 +18,7 @@ namespace MarrowFood
         private readonly RuntimeDiagnostics diagnostics=new RuntimeDiagnostics();
         public override void OnInitializeMelon()
         {
-            LoggerInstance.Msg("MarrowFood 0.7.0 — food, packaging and liquid runtime");
+            LoggerInstance.Msg("MarrowFood 0.8.0 — food, packaging and liquid runtime");
             if(!PoolLifecycle.Install(HarmonyInstance)) LoggerInstance.Warning("Pool hooks unavailable; using lazy binding and activation resets.");
         }
 

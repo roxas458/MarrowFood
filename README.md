@@ -1,12 +1,12 @@
 # MarrowFood
 Interactive food and drinks for BONELAB Patch 6 / Quest 3.
 
-## 0.7.0 — Marrow SDK Integration & Build Readiness
-Source milestone: Extended SDK authoring adapter, nine spawnable crates, pallet packing entrypoint, experimental pool lifecycle hooks and local/CI build orchestration. Not yet compiled or device-tested as a game mod.
+## 0.8.0 — First Experimental Build Pipeline
+Hosted C# plugin compilation against pinned public Patch 6 reference assemblies, with code-only artifact on success. A separate local SDK workflow builds the real Android pallet and validates the complete archive. No claim of Quest runtime compatibility until device tests.
 
+- [CI actions](https://github.com/roxas458/MarrowFood/actions)
+- [Full Quest build](docs/quest-build.md)
+- [Tester guide](docs/tester-guide.md)
 - Core: `dotnet run --project tests/MarrowFood.Tests -c Release`
-- [Quest build and installation](docs/quest-build.md)
-- [Runtime stability](docs/runtime-stability.md)
-- [Mobile rendering](docs/mobile-rendering.md)
 
-CI core tests do not validate game runtime, Unity SDK compilation or Android shader builds. Quest artifacts require real local dependencies. No game binaries are distributed.
+The code-only artifact does not contain spawnable content. Do not distribute any game dependencies. Unity authoring/packing still requires a prepared SDK project and assigned surface cards.

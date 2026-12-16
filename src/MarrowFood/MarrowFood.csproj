@@ -2,9 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>latest</LangVersion>
-    <Nullable>disable</Nullable>
+    <Nullable>annotations</Nullable>
+    <UsePublicReferences Condition="'$(UsePublicReferences)' == ''">false</UsePublicReferences>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AssemblyName>MarrowFood</AssemblyName>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <GameDir Condition="'$(GameDir)' == ''">$(BONELAB_DIR)</GameDir>
     <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
     <LoaderDir Condition="'$(LoaderDir)' == ''">$(GameDir)/MelonLoader/net6</LoaderDir>
@@ -12,19 +14,29 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../MarrowFood.Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePublicReferences)' != 'true'">
     <Reference Include="$(InteropDir)/*.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/0Harmony.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/MelonLoader.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/Il2CppInterop.Runtime.dll"><Private>false</Private></Reference>
     <Reference Include="$(LoaderDir)/Il2CppInterop.Common.dll"><Private>false</Private></Reference>
-    <Reference Include="$(BoneLibPath)"><Private>false</Private></Reference>
   </ItemGroup>
-  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
+  <ItemGroup Condition="'$(UsePublicReferences)' == 'true'">
+    <PackageReference Include="Bonelab.GameLibs.Steam" Version="6.0.0" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="LavaGang.MelonLoader" Version="0.6.6" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="BoneLib"><HintPath>$(BoneLibPath)</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences" Condition="'$(UsePublicReferences)' != 'true'">
     <Error Condition="!Exists('$(InteropDir)/UnityEngine.CoreModule.dll')" Text="Set InteropDir to matching BONELAB IL2CPP assemblies."/>
     <Error Condition="!Exists('$(LoaderDir)/0Harmony.dll')" Text="Missing matching Harmony assembly."/>
     <Error Condition="!Exists('$(InteropDir)/Il2CppSLZ.Marrow.dll')" Text="Missing Marrow interop assembly."/>
     <Error Condition="!Exists('$(LoaderDir)/Il2CppInterop.Runtime.dll')" Text="Missing matching IL2CPP interop runtime."/>
     <Error Condition="!Exists('$(LoaderDir)/MelonLoader.dll')" Text="Set LoaderDir to matching loader managed assemblies."/>
+  </Target>
+  <Target Name="CheckBoneLib" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(BoneLibPath)')" Text="Set BoneLibPath to installed BoneLib.dll."/>
   </Target>
 </Project>
