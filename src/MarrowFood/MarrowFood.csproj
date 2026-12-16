@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>MarrowFood</AssemblyName>
+    <Version>0.2.0</Version>
+    <GameDir Condition="'$(GameDir)' == ''">$(BONELAB_DIR)</GameDir>
+    <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/MelonLoader/Il2CppAssemblies</InteropDir>
+    <LoaderDir Condition="'$(LoaderDir)' == ''">$(GameDir)/MelonLoader/net6</LoaderDir>
+    <BoneLibPath Condition="'$(BoneLibPath)' == ''">$(GameDir)/Mods/BoneLib.dll</BoneLibPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../MarrowFood.Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Reference Include="$(InteropDir)/*.dll"><Private>false</Private></Reference>
+    <Reference Include="$(LoaderDir)/MelonLoader.dll"><Private>false</Private></Reference>
+    <Reference Include="$(LoaderDir)/Il2CppInterop.Runtime.dll"><Private>false</Private></Reference>
+    <Reference Include="$(LoaderDir)/Il2CppInterop.Common.dll"><Private>false</Private></Reference>
+    <Reference Include="$(BoneLibPath)"><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(InteropDir)/UnityEngine.CoreModule.dll')" Text="Set InteropDir to matching BONELAB IL2CPP assemblies."/>
+    <Error Condition="!Exists('$(LoaderDir)/MelonLoader.dll')" Text="Set LoaderDir to matching loader managed assemblies."/>
+    <Error Condition="!Exists('$(BoneLibPath)')" Text="Set BoneLibPath to installed BoneLib.dll."/>
+  </Target>
+</Project>

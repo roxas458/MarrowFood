@@ -1,13 +1,11 @@
 # MarrowFood
-Interactive food and drinks for BONELAB, targeting Quest 3 and Patch 6.
+Interactive food and drinks for BONELAB Patch 6 / Quest 3.
 
-## 0.1.0 — Simulation foundation
-This is a source-only development milestone, not an installable mod. The portable core implements finite-volume transfer, color/density mixing, mass, cap hysteresis, and bite gating. Unity/Marrow grips, runtime binding, IL2CPP component registration, audio/visual assets and device validation are subsequent milestones.
+## 0.2.0 — Interactive Food & Eating System
+Source development milestone: portable liquid and bite simulation, experimental IL2CPP food component, held-object binding via BoneLib, staged visuals, sound and crumbs, Unity food prefab generator. Not an installable release. Core tests run in GitHub Actions; game references and Unity/Quest validation are required.
 
-## Build and test
-Install .NET 8 SDK and run:
-`dotnet run --project tests/MarrowFood.Tests -c Release`
+- Core: `dotnet run --project tests/MarrowFood.Tests -c Release`
+- Game plugin and prefab generation: [integration guide](docs/food-integration.md)
+- [Architecture](docs/architecture.md)
 
-The core targets .NET Standard 2.1 to allow reuse from a future .NET 6 code mod. No game binaries are distributed. Use the interop assemblies generated for your exact game/loader version when integrating the plugin. Build the Android content pallet separately in the matching Marrow SDK Unity project.
-
-See [architecture](docs/architecture.md).
+Do not commit game binaries or generated proprietary interop assemblies.

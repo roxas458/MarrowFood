@@ -32,4 +32,9 @@ Assert(food.Step(true,true,1) && food.Remaining == 0, "last bite");
 Assert(!food.Step(true,false,1) && !food.Step(true,true,1), "consumed item");
 try { glass.Drain(double.NaN); throw new Exception("NaN accepted"); }
 catch (ArgumentOutOfRangeException) { Console.WriteLine("PASS: invalid volume rejected"); }
+Assert(Eq(FoodRules.AvatarScale(.2), .55), "small avatar clamp");
+Assert(Eq(FoodRules.AvatarScale(5), 2.2), "large avatar clamp");
+Assert(FoodRules.MouthRadius(1,true)>FoodRules.MouthRadius(1,false), "mouth hysteresis");
+Assert(Eq(FoodRules.RemainingMass(.3,2,3),.2), "food mass reduction");
+Assert(Eq(FoodRules.RemainingMass(.3,0,3),.01), "positive physics mass");
 Console.WriteLine("All simulation checks passed.");

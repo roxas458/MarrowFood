@@ -1,0 +1,61 @@
+using BoneLib;
+using MelonLoader;
+using UnityEngine;
+using MarrowFood.Components;
+
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.2.0", "MarrowFood contributors")]
+[assembly: MelonGame("Stress Level Zero", "BONELAB")]
+
+namespace MarrowFood
+{
+    public sealed class Main : MelonMod
+    {
+        private GameObject leftObject, rightObject;
+        private EdibleItem leftFood, rightFood;
+        private float nextSample, lastSample;
+        public override void OnInitializeMelon()
+        {
+            LoggerInstance.Msg("MarrowFood 0.2.0 — food runtime");
+        }
+
+        public override void OnUpdate()
+        {
+            float now = Time.unscaledTime;
+            if (now < nextSample) return;
+            float dt = Mathf.Clamp(now-lastSample, 0, .15f);
+            lastSample = now;
+            nextSample = now + .05f;
+            var l = Player.GetObjectInHand(Player.LeftHand);
+            var r = Player.GetObjectInHand(Player.RightHand);
+            var previousLeft = leftFood;
+            var previousRight = rightFood;
+            Resolve(l, ref leftObject, ref leftFood);
+            Resolve(r, ref rightObject, ref rightFood);
+            if (previousLeft != null && previousLeft != leftFood && previousLeft != rightFood) previousLeft.Release();
+            if (previousRight != null && previousRight != previousLeft && previousRight != leftFood && previousRight != rightFood) previousRight.Release();
+            var head = Player.Head;
+            if (head == null) return;
+            float scale = Mathf.Clamp(Mathf.Abs(head.lossyScale.y), .55f, 2.2f);
+            Vector3 mouth = head.position + head.rotation * new Vector3(0, -.085f*scale, .065f*scale);
+            if (leftFood != null) leftFood.Sample(mouth, scale, dt);
+            if (rightFood != null && rightFood != leftFood) rightFood.Sample(mouth, scale, dt);
+        }
+
+        private static void Resolve(GameObject held, ref GameObject cached, ref EdibleItem food)
+        {
+            if (held == null) { cached = null; food = null; return; }
+            if (held == cached) return;
+            cached = held;
+            food = null;
+            // A direct named child is the serialized marker; no custom scripts in the pallet.
+            for (Transform t = held.transform; t != null; t = t.parent)
+            {
+                if (t.Find("MF_Food_v1") == null) continue;
+                food = t.GetComponent<EdibleItem>();
+                if (food == null) food = t.gameObject.AddComponent<EdibleItem>();
+                if (!food.Prepare()) food = null;
+                return;
+            }
+        }
+    }
+}
