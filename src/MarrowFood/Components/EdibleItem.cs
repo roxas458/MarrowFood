@@ -51,6 +51,11 @@ namespace MarrowFood.Components
             ShowStage();
         }
         private void OnEnable() { if (ready) ResetFood(); }
+        private void OnDisable()
+        {
+            if(bite!=null)bite.Stop();
+            if(crumbs!=null)crumbs.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         private void ShowStage()
         {
             for (int i=0; i<stages.Length; i++)

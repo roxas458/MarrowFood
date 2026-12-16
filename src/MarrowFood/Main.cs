@@ -2,8 +2,10 @@ using BoneLib;
 using MelonLoader;
 using UnityEngine;
 using MarrowFood.Components;
+using MarrowFood.Systems;
+using MarrowFood.Core;
 
-[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.5.0", "MarrowFood contributors")]
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.6.0", "MarrowFood contributors")]
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 
 namespace MarrowFood
@@ -13,18 +15,21 @@ namespace MarrowFood
         private GameObject leftObject, rightObject;
         private EdibleItem leftFood, rightFood;
         private float nextSample, lastSample;
+        private readonly RuntimeDiagnostics diagnostics=new RuntimeDiagnostics();
         public override void OnInitializeMelon()
         {
-            LoggerInstance.Msg("MarrowFood 0.5.0 — food, packaging and liquid runtime");
+            LoggerInstance.Msg("MarrowFood 0.6.0 — food, packaging and liquid runtime");
         }
 
         public override void OnUpdate()
         {
-            float now = Time.unscaledTime;
+            diagnostics.Frame(Time.unscaledDeltaTime);
+            string report=diagnostics.Report(); if(report!=null) LoggerInstance.Msg(report);
+            float now = Time.time;
             if (now < nextSample) return;
-            float dt = Mathf.Clamp(now-lastSample, 0, .15f);
+            float dt = (float)RuntimePolicy.ClampDelta(Mathf.Max(0,now-lastSample));
             lastSample = now;
-            nextSample = now + .05f;
+            nextSample = now + (float)RuntimePolicy.StepSeconds;
             var l = Player.GetObjectInHand(Player.LeftHand);
             var r = Player.GetObjectInHand(Player.RightHand);
             var previousLeft = leftFood;
@@ -34,11 +39,21 @@ namespace MarrowFood
             if (previousLeft != null && previousLeft != leftFood && previousLeft != rightFood) previousLeft.Release();
             if (previousRight != null && previousRight != previousLeft && previousRight != leftFood && previousRight != rightFood) previousRight.Release();
             var head = Player.Head;
+            RuntimeScheduler.Tick(l,r,head,now,dt);
+            diagnostics.Sample(RuntimeScheduler.Queries.Used);
             if (head == null) return;
             float scale = Mathf.Clamp(Mathf.Abs(head.lossyScale.y), .55f, 2.2f);
             Vector3 mouth = head.position + head.rotation * new Vector3(0, -.085f*scale, .065f*scale);
             if (leftFood != null) leftFood.Sample(mouth, scale, dt);
             if (rightFood != null && rightFood != leftFood) rightFood.Sample(mouth, scale, dt);
+        }
+
+        public override void OnSceneWasLoaded(int buildIndex,string sceneName)
+        {
+            leftObject=rightObject=null; leftFood=rightFood=null;
+            lastSample=Time.time; nextSample=0;
+            // Do not clear active registries blindly: additive scenes and persistent
+            // objects survive. Disable/destroy callbacks remove outgoing objects.
         }
 
         private static void Resolve(GameObject held, ref GameObject cached, ref EdibleItem food)

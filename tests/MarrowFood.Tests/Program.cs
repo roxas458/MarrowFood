@@ -86,4 +86,20 @@ foreach(double b in new[]{0.0,.01,.5,1.0})
         Assert(Math.Abs(SurfaceMath.Fraction(a,b,offset)-fill)<.0001,"plane volume roundtrip");
     }
 }
+var registry=new ActiveRegistry<object>();var one=new object();var two=new object();var three=new object();
+registry.Add(one);registry.Add(two);registry.Add(one);
+Assert(registry.Count==2,"registry deduplicates");
+int snapshot=registry.Count;registry.Remove(one);registry.Add(three);
+Assert(snapshot==2&&registry.At(0)==null&&ReferenceEquals(registry.At(1),two),"stable slots while iterating");
+registry.Compact();
+Assert(registry.Count==2&&ReferenceEquals(registry.At(1),three),"registry compaction");
+var budget=new QueryBudget();budget.Reset(2);
+Assert(budget.TrySpend()&&budget.TrySpend()&&!budget.TrySpend()&&budget.Used==2,"bounded query budget");
+budget.Reset(1);Assert(budget.Remaining==1&&budget.Used==0,"budget reset");
+Assert(!RuntimePolicy.NeedsCupWork(false,true,100,false,false),"sleeping stable cup");
+Assert(RuntimePolicy.NeedsCupWork(false,true,100,false,true),"sleeping spilling cup");
+Assert(!RuntimePolicy.NeedsCupWork(true,false,0,true,true),"empty cup idle");
+Assert(RuntimePolicy.NeedsPackageWork(false,true,true,true,false),"sleeping inverted open package");
+Assert(!RuntimePolicy.NeedsPackageWork(false,true,false,false,false),"closed sleeping package");
+Assert(Eq(RuntimePolicy.ClampDelta(1),.15),"long frame bounded");
 Console.WriteLine("All simulation checks passed.");

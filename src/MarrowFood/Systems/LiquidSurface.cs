@@ -14,6 +14,8 @@ namespace MarrowFood.Systems
         private Vector3 previousVelocity, acceleration, lastPlane;
         private float lastFill=-1;
         private bool initialized;
+        private Color lastColor;
+        internal bool Settling=>acceleration.sqrMagnitude>.0001f || previousVelocity.sqrMagnitude>.0001f;
         internal LiquidSurface(Transform mesh,Renderer renderer,Rigidbody body)
         { this.mesh=mesh; this.renderer=renderer; this.body=body; Reset(); }
         internal void Reset()
@@ -34,7 +36,8 @@ namespace MarrowFood.Systems
             Vector3 s=mesh.lossyScale;
             Vector3 plane=new Vector3(local.x*Mathf.Abs(s.x)*.5f,local.y*Mathf.Abs(s.y),local.z*Mathf.Abs(s.z)*.5f).normalized;
             if(plane.sqrMagnitude<.5f) plane=Vector3.up;
-            if(!initialized || (plane-lastPlane).sqrMagnitude>.000025f || Mathf.Abs(fill-lastFill)>.0005f)
+            bool changed=!initialized || (plane-lastPlane).sqrMagnitude>.000025f || Mathf.Abs(fill-lastFill)>.0005f;
+            if(changed)
             {
                 double horizontal=Mathf.Sqrt(plane.x*plane.x+plane.z*plane.z);
                 float offset=(float)SurfaceMath.Offset(horizontal,Mathf.Abs(plane.y),fill);
@@ -42,9 +45,9 @@ namespace MarrowFood.Systems
                 lastPlane=plane; lastFill=fill; initialized=true;
             }
             var c=vessel.Contents;
-            block.SetFloat(FillId,fill);
-            block.SetColor(ColorId,new Color((float)c.R,(float)c.G,(float)c.B,1));
-            renderer.SetPropertyBlock(block);
+            var color=new Color((float)c.R,(float)c.G,(float)c.B,1);
+            if(changed || color!=lastColor)
+            { block.SetFloat(FillId,fill); block.SetColor(ColorId,color); renderer.SetPropertyBlock(block); lastColor=color; }
         }
     }
 }

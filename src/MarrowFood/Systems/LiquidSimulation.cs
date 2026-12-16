@@ -30,7 +30,9 @@ namespace MarrowFood.Systems
             {
                 float t=i*Step;
                 Vector3 point=start+velocity*t+gravity*(.5f*t*t);
-                if(CastSegment(owner,previous,point,out Vector3 hit,out receiver))
+                int status=CastSegment(owner,previous,point,out Vector3 hit,out receiver);
+                if(status<0){Hide(line);return default;}
+                if(status>0)
                 {
                     impacted=true; impact=hit;
                     if(line!=null) line.SetPosition(count++,hit);
@@ -54,18 +56,19 @@ namespace MarrowFood.Systems
 
         // Bounded single-hit queries: skip own colliders and unrelated triggers.
         // No per-sample hit-array allocation.
-        private static bool CastSegment(Transform owner,Vector3 a,Vector3 b,out Vector3 endpoint,out GlassReceiver receiver)
+        private static int CastSegment(Transform owner,Vector3 a,Vector3 b,out Vector3 endpoint,out GlassReceiver receiver)
         {
             endpoint=b; receiver=null;
             Vector3 delta=b-a;
             float remaining=delta.magnitude;
-            if(remaining<.0001f) return false;
+            if(remaining<.0001f) return 0;
             Vector3 dir=delta/remaining;
-            for(int k=0;k<8 && remaining>.0001f;k++)
+            for(int k=0;k<RuntimePolicy.RaysPerSegment && remaining>.0001f;k++)
             {
-                if(!Physics.Raycast(a,dir,out RaycastHit hit,remaining,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide)) return false;
+                if(!RuntimeScheduler.Queries.TrySpend()) return -1;
+                if(!Physics.Raycast(a,dir,out RaycastHit hit,remaining,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide)) return 0;
                 var col=hit.collider;
-                if(col==null) return false;
+                if(col==null) return -1;
                 var tr=col.transform;
                 bool own=tr==owner || tr.IsChildOf(owner);
                 if(!own && col.isTrigger && tr.name=="MF_Inlet")
@@ -76,15 +79,15 @@ namespace MarrowFood.Systems
                     {
                         receiver=root.GetComponent<GlassReceiver>();
                         if(receiver==null) receiver=root.gameObject.AddComponent<GlassReceiver>();
-                        if(receiver.Prepare()) { endpoint=hit.point; return true; }
+                        if(receiver.Prepare()) { endpoint=hit.point; return 1; }
                         receiver=null;
                     }
                 }
-                if(!own && !col.isTrigger) { endpoint=hit.point; return true; }
+                if(!own && !col.isTrigger) { endpoint=hit.point; return 1; }
                 float advance=Mathf.Min(remaining,Mathf.Max(hit.distance+.002f,.002f));
                 a+=dir*advance; remaining-=advance;
             }
-            return false;
+            return remaining>.0001f?-1:0;
         }
         internal static void Hide(LineRenderer line) { if(line!=null && line.enabled) line.enabled=false; }
         internal static bool Held(Transform root,GameObject held)

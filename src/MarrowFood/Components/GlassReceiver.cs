@@ -1,5 +1,4 @@
 using System;
-using BoneLib;
 using MelonLoader;
 using MarrowFood.Core;
 using MarrowFood.Systems;
@@ -20,7 +19,8 @@ namespace MarrowFood.Components
         private ParticleSystem splash;
         private AudioSource sip;
         private Vector3 liquidFullScale;
-        private float radius, height, nextSample,lastSample, nextSip;
+        private float radius, height, nextSip;
+        private bool mug;
         private bool ready;
         private double spilled, drunk;
         internal Vessel Contents => vessel;
@@ -41,10 +41,10 @@ namespace MarrowFood.Components
             var splashNode=marker.Find("Splash"); if(splashNode!=null) splash=splashNode.GetComponent<ParticleSystem>();
             radius=liquidFullScale.x*.5f; height=liquidFullScale.y*2;
             if(height<=0 || radius<=0) return false;
-            bool mug=marker.Find("Mug")!=null;
+            mug=marker.Find("Mug")!=null;
             vessel=new Vessel(mug?350:250,mug?.26:.16,Liquid.Water);
             surface=new LiquidSurface(liquid,liquidRenderer,body);
-            ready=true; lastSample=Time.time; Refresh(); LiquidSimulation.Hide(stream);
+            ready=true; Refresh(); LiquidSimulation.Hide(stream); RuntimeScheduler.Add(this);
             return true;
         }
         internal void Refresh()
@@ -53,21 +53,19 @@ namespace MarrowFood.Components
             body.mass=(float)vessel.MassKg;
             surface.Render(vessel,0);
         }
-        private void Update()
+        internal void Tick(GameObject left,GameObject right,Transform head,float now,float dt)
         {
             if(!ready) return;
-            float now=Time.time;
-            if(now<nextSample) return;
-            float dt=Mathf.Clamp(now-lastSample,0,.15f); lastSample=now; nextSample=now+.05f;
-            surface.Render(vessel,dt);
             if(vessel.VolumeMl<=0) { LiquidSimulation.Hide(stream); return; }
-            bool held=LiquidSimulation.Held(transform,Player.GetObjectInHand(Player.LeftHand)) ||
-                      LiquidSimulation.Held(transform,Player.GetObjectInHand(Player.RightHand));
+            bool held=LiquidSimulation.Held(transform,left)||LiquidSimulation.Held(transform,right);
             Vector3 up=transform.up;
             float dot=Mathf.Clamp(Vector3.Dot(up,Vector3.up),-1f,1f);
+            bool spilling=vessel.Fill>LiquidRules.SpillThreshold(dot,radius/height);
+            if(!RuntimePolicy.NeedsCupWork(held,body.IsSleeping(),vessel.VolumeMl,surface.Settling,spilling))
+            { LiquidSimulation.Hide(stream); return; }
+            surface.Render(vessel,dt);
             Vector3 downInPlane=Vector3.ProjectOnPlane(Vector3.down,up);
             Vector3 edge=rim.position+(downInPlane.sqrMagnitude>.0001f?downInPlane.normalized:transform.forward)*radius;
-            var head=Player.Head;
             bool near=false;
             if(held && head!=null)
             {
@@ -88,9 +86,20 @@ namespace MarrowFood.Components
             if(ml<=0) { LiquidSimulation.Hide(stream); return; }
             Vector3 outward=(edge-rim.position).normalized;
             var result=LiquidSimulation.Pour(vessel,transform,edge+outward*.003f,outward,stream,ml,splash);
-            spilled+=result.SpilledMl; Refresh();
+            spilled+=result.SpilledMl; if(result.RemovedMl>0) Refresh();
         }
-        private void OnEnable() { lastSample=Time.time; nextSample=0; if(ready) surface.Reset(); }
-        private void OnDisable() { LiquidSimulation.Hide(stream); }
+        private void OnEnable()
+        {
+            if(!ready)return;
+            vessel=new Vessel(mug?350:250,mug?.26:.16,Liquid.Water);
+            spilled=drunk=0; nextSip=0; surface.Reset(); Refresh(); RuntimeScheduler.Add(this);
+        }
+        private void OnDisable()
+        {
+            RuntimeScheduler.Remove(this); LiquidSimulation.Hide(stream);
+            if(sip!=null)sip.Stop();
+            if(splash!=null)splash.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        private void OnDestroy() { RuntimeScheduler.Remove(this); }
     }
 }

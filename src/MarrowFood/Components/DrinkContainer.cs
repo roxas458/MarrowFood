@@ -1,5 +1,4 @@
 using System;
-using BoneLib;
 using MelonLoader;
 using MarrowFood.Core;
 using UnityEngine;
@@ -17,7 +16,7 @@ namespace MarrowFood.Components
         private PackageDefinition definition;
         private Vessel vessel;
         private bool ready;
-        private float nextSample,lastSample;
+        
         private LineRenderer stream;
         private ParticleSystem splash;
         private double spilled;
@@ -49,24 +48,24 @@ namespace MarrowFood.Components
             cap=new InteractiveCap(transform,lid,joint,capBody);
             vessel=definition.CreateFull();
             ApplyMass();
-            ready=true; lastSample=Time.time; LiquidSimulation.Hide(stream);
+            ready=true; LiquidSimulation.Hide(stream); RuntimeScheduler.Add(this);
             return true;
         }
-        private void Update()
+        internal void Tick(GameObject left,GameObject right,float dt)
         {
             if(!ready || !cap.Valid) { LiquidSimulation.Hide(stream); return; }
-            float now=Time.time;
-            if(now<nextSample) return;
-            float dt=Mathf.Clamp(now-lastSample,0,.15f); lastSample=now; nextSample=now+.05f;
-            var left=Player.GetObjectInHand(Player.LeftHand);
-            var right=Player.GetObjectInHand(Player.RightHand);
-            cap.Sample(cap.IsHeld(left)||cap.IsHeld(right));
+            bool capHeld=cap.IsHeld(left)||cap.IsHeld(right);
+            bool held=capHeld||LiquidSimulation.Held(transform,left)||LiquidSimulation.Held(transform,right);
+            if(!RuntimePolicy.NeedsPackageWork(held,body.IsSleeping(),cap.IsOpen,
+                vessel.VolumeMl>0 && NozzleUpDot<0,cap.NeedsMotion))
+            { LiquidSimulation.Hide(stream); return; }
+            cap.Sample(capHeld);
             // Remains active after release; sleeping inverted packages remain eligible.
             NozzleUpDot=Mathf.Clamp(Vector3.Dot(nozzle.up,Vector3.up),-1f,1f);
             double ml=RequestedPour(dt);
             if(ml<=0 || stream==null) { LiquidSimulation.Hide(stream); return; }
             var result=LiquidSimulation.Pour(vessel,transform,nozzle.position+nozzle.up*.006f,nozzle.up,stream,ml,splash);
-            spilled+=result.SpilledMl; ApplyMass();
+            spilled+=result.SpilledMl; if(result.RemovedMl>0) ApplyMass();
         }
         internal double RequestedPour(double dt)
         {
@@ -74,7 +73,17 @@ namespace MarrowFood.Components
             return PackageFlow.Request(vessel,definition,IsOpen,NozzleUpDot,dt);
         }
         private void ApplyMass() { body.mass=(float)Math.Max(.01,vessel.MassKg); }
-        private void OnEnable() { lastSample=Time.time; nextSample=0; }
-        private void OnDisable() { LiquidSimulation.Hide(stream); }
+        private void OnEnable()
+        {
+            if(!ready)return;
+            vessel=definition.CreateFull(); spilled=0; NozzleUpDot=1;
+            cap.Reset(); ApplyMass(); RuntimeScheduler.Add(this);
+        }
+        private void OnDisable()
+        {
+            RuntimeScheduler.Remove(this); LiquidSimulation.Hide(stream);
+            if(splash!=null)splash.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        private void OnDestroy() { RuntimeScheduler.Remove(this); }
     }
 }

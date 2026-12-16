@@ -9,11 +9,22 @@ namespace MarrowFood.Components
         private readonly Transform root, cap;
         private readonly ConfigurableJoint joint;
         private readonly Rigidbody body;
-        private readonly CapState seal = new CapState();
+        private CapState seal = new CapState();
         private readonly CapLatch latch = new CapLatch();
         private bool driveReady;
+        private readonly Vector3 closedLocalPosition;
+        internal bool NeedsMotion => Valid && (!driveReady || latch.IsHeld || !body.IsSleeping());
         internal InteractiveCap(Transform root, Transform cap, ConfigurableJoint joint, Rigidbody body)
-        { this.root=root; this.cap=cap; this.joint=joint; this.body=body; }
+        { this.root=root; this.cap=cap; this.joint=joint; this.body=body; closedLocalPosition=cap.localPosition; }
+        internal void Reset()
+        {
+            seal=new CapState(); latch.Reset(); IsOpen=false; driveReady=false;
+            if(!Valid)return;
+            body.position=root.TransformPoint(closedLocalPosition);
+            body.rotation=root.rotation;
+            body.velocity=Vector3.zero; body.angularVelocity=Vector3.zero;
+            Sample(false);
+        }
         internal bool IsOpen { get; private set; }
         internal bool Valid => root != null && cap != null && joint != null && body != null;
         internal bool IsHeld(GameObject held)
@@ -33,9 +44,9 @@ namespace MarrowFood.Components
             if (!driveReady || changed)
             {
                 JointDrive drive=joint.angularXDrive;
-                drive.positionSpring=held?0f:1.6f;
-                drive.positionDamper=held?.025f:.14f;
-                drive.maximumForce=held?.05f:1.2f;
+                drive.positionSpring=held?0f:1.2f;
+                drive.positionDamper=held?.04f:.22f;
+                drive.maximumForce=held?.05f:.85f;
                 joint.angularXDrive=drive;
                 joint.targetRotation=Quaternion.AngleAxis(-(float)latch.TargetDegrees,Vector3.right);
                 body.WakeUp();

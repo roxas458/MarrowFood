@@ -1,0 +1,12 @@
+# Runtime stability 0.6.0
+One scaled-time 20 Hz scheduler owns bound beverage components. It reads held objects once per tick, alternates glass/package priority and rotates iteration order. Stable registry slots permit lazy receiver binding during a pour; additions enter the next snapshot, removals do not shift iteration. Disable/destroy removes entries and stops visual/audio effects. Scene load resets hand caches without dropping persistent additive-scene objects. No scene scans.
+
+Global ray budget is 192 queries per tick, at most four retries per segment. An exhausted/uncertain ray path defers transfer entirely (no accidental drain or stale stream). This may slow pouring under extreme load; measure on-device. Empty cups and sleeping upright stable objects avoid most simulation and material uploads. Inverted open sleeping packages remain eligible. Food remains hand-driven. Cap release drive damping increased and spring/force reduced; tuning is unverified on headset.
+
+Reactivation currently means a fresh spawn: food restores stages, glass empties, package refills and closes the cap. This is a deliberate provisional policy until the actual Marrow pool spawn/despawn callbacks are integrated; ordinary game deactivation will also reset state. Do not claim pool integration yet. Final consumed food still deactivates on release. No forced destroy of held objects.
+
+Diagnostics every 15 seconds of unscaled frame time report average FPS, worst frame time, managed heap estimate (GC.GetTotalMemory, NOT total process/native/GPU memory), active registered vessels and average ray queries/tick. This is coarse instrumentation, not a headset benchmark.
+
+Compatibility target: BONELAB Patch 6, Unity 2021.3.16f1, BoneLib 3.2.2, LemonLoader 0.6.5 family. BoneLib Player.Head/GetObjectInHand verified in public source; exact IL2CPP references, registration, scene callback, native components and Android shaders still require compilation and device tests. Use matching local game DLLs; never distribute them. No reflection emit. Build instructions in food-integration.md. Core CI covers policies, slots and query limits, not Unity or headset behavior.
+
+Next gate: compile game DLL with exact references, generate nine drafts in matching SDK, author and validate Marrow Grip/ImpactProperties/SpawnableCrates, export Android pallet, test on headset.
