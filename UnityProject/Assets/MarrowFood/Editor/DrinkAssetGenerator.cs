@@ -56,6 +56,7 @@ namespace MarrowFood.Editor
                 var neck=root.AddComponent<BoxCollider>(); neck.center=Vector3.up*(top+.006f); neck.size=new Vector3(.026f,.012f,.026f);
                 var marker=Child(root.transform,"MF_Drink_v1",Vector3.zero);
                 Child(marker,kind,Vector3.zero);
+                GlassAssetGenerator.AddStream(marker.gameObject);
                 Child(marker,"PourPoint",Vector3.up*(top+.015f));
                 var cap=Child(root.transform,"Cap",Vector3.up*(top+.018f));
                 Part(cap,PrimitiveType.Cylinder,"CapVisual",Vector3.zero,new Vector3(.033f,.006f,.033f),lidMat);

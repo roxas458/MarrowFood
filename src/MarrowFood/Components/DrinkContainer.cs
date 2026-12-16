@@ -3,6 +3,7 @@ using BoneLib;
 using MelonLoader;
 using MarrowFood.Core;
 using UnityEngine;
+using MarrowFood.Systems;
 
 namespace MarrowFood.Components
 {
@@ -16,7 +17,9 @@ namespace MarrowFood.Components
         private PackageDefinition definition;
         private Vessel vessel;
         private bool ready;
-        private float nextSample;
+        private float nextSample,lastSample;
+        private LineRenderer stream;
+        private double spilled;
         internal bool IsOpen => ready && cap.Valid && cap.IsOpen;
         internal double VolumeMl => ready?vessel.VolumeMl:0;
         internal double Fill => ready?vessel.Fill:0;
@@ -29,6 +32,7 @@ namespace MarrowFood.Components
             if(marker==null) return false;
             body=GetComponent<Rigidbody>();
             nozzle=marker.Find("PourPoint");
+            stream=marker.GetComponent<LineRenderer>();
             var lid=transform.Find("Cap");
             if(body==null || nozzle==null || lid==null) return false;
             var joint=lid.GetComponent<ConfigurableJoint>();
@@ -43,38 +47,32 @@ namespace MarrowFood.Components
             cap=new InteractiveCap(transform,lid,joint,capBody);
             vessel=definition.CreateFull();
             ApplyMass();
-            ready=true;
+            ready=true; lastSample=Time.time; LiquidSimulation.Hide(stream);
             return true;
         }
         private void Update()
         {
-            if(!ready || !cap.Valid) return;
-            float now=Time.unscaledTime;
+            if(!ready || !cap.Valid) { LiquidSimulation.Hide(stream); return; }
+            float now=Time.time;
             if(now<nextSample) return;
-            nextSample=now+.05f;
+            float dt=Mathf.Clamp(now-lastSample,0,.15f); lastSample=now; nextSample=now+.05f;
             var left=Player.GetObjectInHand(Player.LeftHand);
             var right=Player.GetObjectInHand(Player.RightHand);
             cap.Sample(cap.IsHeld(left)||cap.IsHeld(right));
             // Remains active after release; sleeping inverted packages remain eligible.
             NozzleUpDot=Mathf.Clamp(Vector3.Dot(nozzle.up,Vector3.up),-1f,1f);
+            double ml=RequestedPour(dt);
+            if(ml<=0 || stream==null) { LiquidSimulation.Hide(stream); return; }
+            var result=LiquidSimulation.Pour(vessel,transform,nozzle.position+nozzle.up*.006f,nozzle.up,stream,ml);
+            spilled+=result.SpilledMl; ApplyMass();
         }
         internal double RequestedPour(double dt)
         {
             if(!ready) return 0;
             return PackageFlow.Request(vessel,definition,IsOpen,NozzleUpDot,dt);
         }
-        // Explicit transaction for the upcoming stream/receiver system.
-        // No invisible draining during this milestone.
-        internal double Transfer(Vessel receiver,double dt)
-        {
-            if(!ready) return 0;
-            double requested=RequestedPour(dt);
-            if(requested<=0) return 0;
-            double spill=vessel.PourInto(receiver,requested);
-            ApplyMass();
-            return spill;
-        }
         private void ApplyMass() { body.mass=(float)Math.Max(.01,vessel.MassKg); }
-        private void OnEnable() { nextSample=0; }
+        private void OnEnable() { lastSample=Time.time; nextSample=0; }
+        private void OnDisable() { LiquidSimulation.Hide(stream); }
     }
 }
