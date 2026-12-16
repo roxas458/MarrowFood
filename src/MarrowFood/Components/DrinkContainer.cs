@@ -19,6 +19,7 @@ namespace MarrowFood.Components
         private bool ready;
         private float nextSample,lastSample;
         private LineRenderer stream;
+        private ParticleSystem splash;
         private double spilled;
         internal bool IsOpen => ready && cap.Valid && cap.IsOpen;
         internal double VolumeMl => ready?vessel.VolumeMl:0;
@@ -33,6 +34,7 @@ namespace MarrowFood.Components
             body=GetComponent<Rigidbody>();
             nozzle=marker.Find("PourPoint");
             stream=marker.GetComponent<LineRenderer>();
+            var splashNode=marker.Find("Splash"); if(splashNode!=null) splash=splashNode.GetComponent<ParticleSystem>();
             var lid=transform.Find("Cap");
             if(body==null || nozzle==null || lid==null) return false;
             var joint=lid.GetComponent<ConfigurableJoint>();
@@ -63,7 +65,7 @@ namespace MarrowFood.Components
             NozzleUpDot=Mathf.Clamp(Vector3.Dot(nozzle.up,Vector3.up),-1f,1f);
             double ml=RequestedPour(dt);
             if(ml<=0 || stream==null) { LiquidSimulation.Hide(stream); return; }
-            var result=LiquidSimulation.Pour(vessel,transform,nozzle.position+nozzle.up*.006f,nozzle.up,stream,ml);
+            var result=LiquidSimulation.Pour(vessel,transform,nozzle.position+nozzle.up*.006f,nozzle.up,stream,ml,splash);
             spilled+=result.SpilledMl; ApplyMass();
         }
         internal double RequestedPour(double dt)

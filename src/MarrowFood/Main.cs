@@ -3,7 +3,7 @@ using MelonLoader;
 using UnityEngine;
 using MarrowFood.Components;
 
-[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.4.0", "MarrowFood contributors")]
+[assembly: MelonInfo(typeof(MarrowFood.Main), "MarrowFood", "0.5.0", "MarrowFood contributors")]
 [assembly: MelonGame("Stress Level Zero", "BONELAB")]
 
 namespace MarrowFood
@@ -15,7 +15,7 @@ namespace MarrowFood
         private float nextSample, lastSample;
         public override void OnInitializeMelon()
         {
-            LoggerInstance.Msg("MarrowFood 0.4.0 — food, packaging and liquid runtime");
+            LoggerInstance.Msg("MarrowFood 0.5.0 — food, packaging and liquid runtime");
         }
 
         public override void OnUpdate()

@@ -24,12 +24,23 @@ namespace MarrowFood.Editor
             var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
             if(mat==null)
             {
-                var shader=Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                var shader=Shader.Find("MarrowFood/MobileStream");
                 if(shader==null) throw new InvalidOperationException("URP particle shader missing.");
                 mat=new Material(shader); AssetDatabase.CreateAsset(mat,path);
             }
+            var streamShader=Shader.Find("MarrowFood/MobileStream");
+            if(streamShader==null) throw new InvalidOperationException("MobileStream shader missing.");
+            mat.shader=streamShader; EditorUtility.SetDirty(mat);
+            var splash=Child(host.transform,"Splash",Vector3.zero).gameObject.AddComponent<ParticleSystem>();
+            var main=splash.main;main.loop=false;main.playOnAwake=false;main.maxParticles=24;
+            main.simulationSpace=ParticleSystemSimulationSpace.World;main.startLifetime=.28f;
+            main.startSpeed=.5f;main.startSize=.006f;main.gravityModifier=.8f;
+            var emission=splash.emission;emission.enabled=false;
+            var shape=splash.shape;shape.shapeType=ParticleSystemShapeType.Hemisphere;shape.radius=.005f;
+            splash.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;
+            splash.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             lr.sharedMaterial=mat; lr.useWorldSpace=true; lr.startWidth=.008f; lr.endWidth=.004f;
-            lr.positionCount=2; lr.numCapVertices=0; lr.numCornerVertices=0;
+            lr.positionCount=2; lr.numCapVertices=2; lr.numCornerVertices=1;
             lr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off; lr.receiveShadows=false; lr.enabled=false;
             return lr;
         }
@@ -47,7 +58,7 @@ namespace MarrowFood.Editor
                 mat.SetFloat("_SrcBlend",(float)UnityEngine.Rendering.BlendMode.SrcAlpha);
                 mat.SetFloat("_DstBlend",(float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
                 mat.SetFloat("_ZWrite",0); mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                mat.SetOverrideTag("RenderType","Transparent"); mat.renderQueue=3000;
+                mat.SetOverrideTag("RenderType","Transparent"); mat.renderQueue=3010; mat.SetFloat("_Cull",2);
             }
             AssetDatabase.CreateAsset(mat,path); return mat;
         }
@@ -94,7 +105,7 @@ namespace MarrowFood.Editor
             {
                 root.AddComponent<Rigidbody>().mass=mug?.26f:.16f;
                 MeshPart(root.transform,"Shell",Shell(name+"Shell",r,h),
-                    Mat(name+"Material",mug?new Color(.83f,.88f,.92f):new Color(.73f,.9f,.98f,.25f),!mug));
+                    Mat(name+"MaterialV5",mug?new Color(.83f,.88f,.92f):new Color(.73f,.9f,.98f,.16f),!mug));
                 var floor=root.AddComponent<BoxCollider>();floor.size=new Vector3(r*1.8f,.006f,r*1.8f);floor.center=Vector3.down*(h/2-.003f);
                 for(int i=0;i<8;i++)
                 {
@@ -105,7 +116,7 @@ namespace MarrowFood.Editor
                 if(mug)
                 {
                     var handle=Child(root.transform,"Handle",new Vector3(r+.012f,0,0));
-                    var mat=Mat(name+"Material",Color.white,false);
+                    var mat=Mat(name+"MaterialV5",Color.white,false);
                     for(int i=0;i<8;i++)
                     {
                         float a=i*Mathf.PI/4;var part=GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -123,7 +134,14 @@ namespace MarrowFood.Editor
                 liquid.transform.SetParent(marker,false);liquid.transform.localPosition=Vector3.up*.0025f;
                 liquid.transform.localScale=new Vector3((r-.004f)*2,(h-.009f)/2,(r-.004f)*2);
                 UnityEngine.Object.DestroyImmediate(liquid.GetComponent<Collider>());
-                liquid.GetComponent<MeshRenderer>().sharedMaterial=Mat("LiquidBasic",new Color(.4f,.7f,.9f,.78f),false);
+                liquid.GetComponent<MeshFilter>().sharedMesh=MobileGeometry.Liquid();
+                var liquidShader=Shader.Find("MarrowFood/MobileLiquid");
+                if(liquidShader==null) throw new InvalidOperationException("MobileLiquid shader missing.");
+                string liquidPath=Root+"/LiquidV5.mat";
+                var liquidMat=AssetDatabase.LoadAssetAtPath<Material>(liquidPath);
+                if(liquidMat==null){liquidMat=new Material(liquidShader);AssetDatabase.CreateAsset(liquidMat,liquidPath);}
+                liquid.GetComponent<MeshRenderer>().sharedMaterial=liquidMat;
+                liquid.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 liquid.GetComponent<MeshRenderer>().enabled=false;
                 AddStream(marker.gameObject);
                 var audio=marker.gameObject.AddComponent<AudioSource>();audio.clip=SipClip();audio.playOnAwake=false;audio.spatialBlend=1;audio.volume=.5f;

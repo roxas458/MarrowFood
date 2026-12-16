@@ -77,6 +77,8 @@ namespace MarrowFood.Editor
             go.transform.SetParent(parent,false); go.transform.localPosition=pos; go.transform.localScale=size;
             UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
             go.GetComponent<MeshRenderer>().sharedMaterial=mat;
+            if(name=="Skin") go.GetComponent<MeshFilter>().sharedMesh=MobileGeometry.Apple();
+            else if(shape==PrimitiveType.Cube || name=="Body") go.GetComponent<MeshFilter>().sharedMesh=MobileGeometry.RoundedBox();
         }
         static void Create(string kind,float mass,Vector3 size,Material outside,Material inside,Material extra,AudioClip clip)
         {

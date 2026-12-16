@@ -73,4 +73,17 @@ Assert(Eq(LiquidRules.CupRequest(dst,-1,.4,100,.1),10), "inverted cup spills");
 var almostEmpty=new Vessel(250,.16,Liquid.Water,2);
 Assert(Eq(LiquidRules.CupRequest(almostEmpty,-1,.4,100,1),2), "spill clamped to available");
 Assert(Eq(LiquidRules.Transfer(src,src,20).RemovedMl,0), "no self transfer");
+Assert(Eq(SurfaceMath.Offset(0,1,.25),-.5), "upright plane");
+Assert(Math.Abs(SurfaceMath.Offset(1,0,.5))<.00001,"horizontal half plane");
+Assert(Eq(SurfaceMath.Fraction(1,1,0),.5),"tilted symmetry");
+foreach(double a in new[]{0.0,.01,.3,1.0})
+foreach(double b in new[]{0.0,.01,.5,1.0})
+{
+    if(a+b==0)continue;
+    foreach(double fill in new[]{.02,.25,.5,.75,.98})
+    {
+        double offset=SurfaceMath.Offset(a,b,fill);
+        Assert(Math.Abs(SurfaceMath.Fraction(a,b,offset)-fill)<.0001,"plane volume roundtrip");
+    }
+}
 Console.WriteLine("All simulation checks passed.");

@@ -16,9 +16,10 @@ namespace MarrowFood.Components
         private Transform rim, liquid;
         private LineRenderer stream;
         private Renderer liquidRenderer;
-        private MaterialPropertyBlock block;
+        private LiquidSurface surface;
+        private ParticleSystem splash;
         private AudioSource sip;
-        private Vector3 liquidFullScale, liquidFullPosition;
+        private Vector3 liquidFullScale;
         private float radius, height, nextSample,lastSample, nextSip;
         private bool ready;
         private double spilled, drunk;
@@ -36,12 +37,13 @@ namespace MarrowFood.Components
             stream=marker.GetComponent<LineRenderer>();
             sip=marker.GetComponent<AudioSource>();
             if(liquidRenderer==null || stream==null) return false;
-            liquidFullScale=liquid.localScale; liquidFullPosition=liquid.localPosition;
+            liquidFullScale=liquid.localScale;
+            var splashNode=marker.Find("Splash"); if(splashNode!=null) splash=splashNode.GetComponent<ParticleSystem>();
             radius=liquidFullScale.x*.5f; height=liquidFullScale.y*2;
             if(height<=0 || radius<=0) return false;
             bool mug=marker.Find("Mug")!=null;
             vessel=new Vessel(mug?350:250,mug?.26:.16,Liquid.Water);
-            block=new MaterialPropertyBlock();
+            surface=new LiquidSurface(liquid,liquidRenderer,body);
             ready=true; lastSample=Time.time; Refresh(); LiquidSimulation.Hide(stream);
             return true;
         }
@@ -49,13 +51,7 @@ namespace MarrowFood.Components
         {
             if(!ready) return;
             body.mass=(float)vessel.MassKg;
-            float fill=(float)vessel.Fill;
-            liquidRenderer.enabled=fill>.0001f;
-            liquid.localScale=new Vector3(liquidFullScale.x,liquidFullScale.y*Mathf.Max(.001f,fill),liquidFullScale.z);
-            liquid.localPosition=liquidFullPosition+Vector3.down*(height*.5f*(1-fill));
-            var c=vessel.Contents;
-            block.SetColor("_BaseColor",new Color((float)c.R,(float)c.G,(float)c.B,.78f));
-            liquidRenderer.SetPropertyBlock(block);
+            surface.Render(vessel,0);
         }
         private void Update()
         {
@@ -63,6 +59,7 @@ namespace MarrowFood.Components
             float now=Time.time;
             if(now<nextSample) return;
             float dt=Mathf.Clamp(now-lastSample,0,.15f); lastSample=now; nextSample=now+.05f;
+            surface.Render(vessel,dt);
             if(vessel.VolumeMl<=0) { LiquidSimulation.Hide(stream); return; }
             bool held=LiquidSimulation.Held(transform,Player.GetObjectInHand(Player.LeftHand)) ||
                       LiquidSimulation.Held(transform,Player.GetObjectInHand(Player.RightHand));
@@ -90,10 +87,10 @@ namespace MarrowFood.Components
             double ml=LiquidRules.CupRequest(vessel,dot,radius/height,100,dt);
             if(ml<=0) { LiquidSimulation.Hide(stream); return; }
             Vector3 outward=(edge-rim.position).normalized;
-            var result=LiquidSimulation.Pour(vessel,transform,edge+outward*.003f,outward,stream,ml);
+            var result=LiquidSimulation.Pour(vessel,transform,edge+outward*.003f,outward,stream,ml,splash);
             spilled+=result.SpilledMl; Refresh();
         }
-        private void OnEnable() { lastSample=Time.time; nextSample=0; }
+        private void OnEnable() { lastSample=Time.time; nextSample=0; if(ready) surface.Reset(); }
         private void OnDisable() { LiquidSimulation.Hide(stream); }
     }
 }

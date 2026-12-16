@@ -38,6 +38,11 @@ namespace MarrowFood.Editor
             g.transform.localPosition=position; g.transform.localScale=size;
             UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
             g.GetComponent<MeshRenderer>().sharedMaterial=mat;
+            if(name=="BodyVisual")
+            {
+                g.GetComponent<MeshFilter>().sharedMesh=shape==PrimitiveType.Cylinder?MobileGeometry.Bottle():MobileGeometry.RoundedBox();
+                if(shape==PrimitiveType.Cylinder) g.transform.localScale=new Vector3(size.x,size.y*2,size.z);
+            }
         }
         static void Create(string kind,Vector3 size,float emptyMass,float litres,float density,bool round,Color color,Color capColor)
         {

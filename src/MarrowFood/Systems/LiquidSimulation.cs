@@ -8,7 +8,7 @@ namespace MarrowFood.Systems
     {
         private const int Segments=8;
         private const float Step=.065f;
-        internal static TransferResult Pour(Vessel source,Transform owner,Vector3 start,Vector3 direction,LineRenderer line,double ml)
+        internal static TransferResult Pour(Vessel source,Transform owner,Vector3 start,Vector3 direction,LineRenderer line,double ml,ParticleSystem splash)
         {
             if(ml<=0) { Hide(line); return default; }
             Vector3 velocity=direction.normalized*.65f;
@@ -16,13 +16,15 @@ namespace MarrowFood.Systems
             Vector3 previous=start;
             GlassReceiver receiver=null;
             int count=1;
+            bool impacted=false; Vector3 impact=Vector3.zero;
             if(line!=null)
             {
                 line.enabled=true; line.positionCount=Segments+1;
                 line.SetPosition(0,start);
                 var c=source.Contents;
                 var color=new Color((float)c.R,(float)c.G,(float)c.B,.82f);
-                line.startColor=color; line.endColor=color;
+                line.startColor=color; line.endColor=new Color(color.r,color.g,color.b,.55f);
+                line.startWidth=Mathf.Clamp((float)ml*.0015f,.002f,.009f); line.endWidth=line.startWidth*.55f;
             }
             for(int i=1;i<=Segments;i++)
             {
@@ -30,6 +32,7 @@ namespace MarrowFood.Systems
                 Vector3 point=start+velocity*t+gravity*(.5f*t*t);
                 if(CastSegment(owner,previous,point,out Vector3 hit,out receiver))
                 {
+                    impacted=true; impact=hit;
                     if(line!=null) line.SetPosition(count++,hit);
                     break;
                 }
@@ -39,6 +42,13 @@ namespace MarrowFood.Systems
             if(line!=null) line.positionCount=count;
             var result=LiquidRules.Transfer(source,receiver==null?null:receiver.Contents,ml);
             if(receiver!=null && result.ReceivedMl>0) receiver.Refresh();
+            if(impacted && splash!=null && result.SpilledMl>0)
+            {
+                splash.transform.position=impact;
+                var c=source.Contents; var main=splash.main;
+                main.startColor=new Color((float)c.R,(float)c.G,(float)c.B,.8f);
+                splash.Emit(2);
+            }
             return result;
         }
 
